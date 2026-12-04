@@ -5,7 +5,9 @@ PNETLab Web Controller Service
 Menyediakan antarmuka web di port 14725 untuk kontrol server, bulk user, lab permissions, dan bulk delete
 """
 import os
+import io
 import re
+import csv
 import sys
 import json
 import time
@@ -14,7 +16,7 @@ import uuid
 import hashlib
 import subprocess
 import xml.etree.ElementTree as ET
-from flask import Flask, request, jsonify, render_template_string, session, redirect, url_for, send_from_directory
+from flask import Flask, request, jsonify, render_template_string, session, redirect, url_for, send_from_directory, Response
 
 app = Flask(__name__, static_folder="/opt/pnet-controller/static")
 app.secret_key = "pnetlab_secret_key_14725_controller"
@@ -323,6 +325,118 @@ def api_users():
     users = run_query(sql)
     return jsonify({"success": True, "users": users})
 
+def get_or_create_role_by_name(class_name):
+    """Cari role berdasarkan nama kelas (case-insensitive), atau buat baru jika belum ada."""
+    clean_cls = re.sub(r'[<>:"/\\|?*]', '', str(class_name or '')).strip()
+    if not clean_cls:
+        return None, None
+    safe_cls = clean_cls.replace("'", "''")
+    existing = run_query(f"SELECT user_role_id, user_role_name, user_role_workspace FROM user_roles WHERE LOWER(user_role_name) = LOWER('{safe_cls}') LIMIT 1;")
+    if existing:
+        ws = "/" + (existing[0].get("user_role_workspace") or f"/Lab Siswa/{clean_cls}").strip("/")
+        return existing[0]["user_role_id"], ws
+
+    ws = f"/Lab Siswa/{clean_cls}"
+    safe_ws = ws.replace("'", "''")
+    if run_execute(f"INSERT INTO user_roles (user_role_name, user_role_workspace) VALUES ('{safe_cls}', '{safe_ws}');"):
+        created_role = run_query(f"SELECT user_role_id, user_role_workspace FROM user_roles WHERE LOWER(user_role_name) = LOWER('{safe_cls}') ORDER BY user_role_id DESC LIMIT 1;")
+        if created_role:
+            target_dir = os.path.join(LABS_DIR, ws.strip("/"))
+            try:
+                os.makedirs(target_dir, exist_ok=True)
+                subprocess.run(["chown", "-R", "www-data:www-data", target_dir])
+            except Exception:
+                pass
+            return created_role[0]["user_role_id"], ws
+    return None, None
+
+@app.route("/api/users/template-csv")
+def api_users_template_csv():
+    csv_content = (
+        "nisn,nama,jenis_kelamin,kelas\n"
+        "0103689055,Dimas Arul Dinansyah,L,11 TKJ 2\n"
+        "0097650577,Aliyyu Dita Shahibarani,P,11 TKJ 2\n"
+        "0101167010,Ziskind Akylahara,L,11 TKJ 1\n"
+    )
+    return Response(
+        csv_content,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment; filename=template_upload_siswa.csv"}
+    )
+
+@app.route("/api/users/parse-csv", methods=["POST"])
+def api_users_parse_csv():
+    data = request.json or {}
+    raw_csv = data.get("csv_text", "")
+    if not raw_csv or not raw_csv.strip():
+        return jsonify({"success": False, "message": "Isi file CSV kosong"}), 400
+
+    # Strip UTF-8 BOM jika ada
+    raw_csv = raw_csv.lstrip("\ufeff").strip()
+    lines = [ln for ln in raw_csv.splitlines() if ln.strip()]
+    if not lines:
+        return jsonify({"success": False, "message": "Tidak ada baris data pada CSV"}), 400
+
+    # Deteksi delimiter (, atau ; atau tab) dari baris pertama
+    first_line = lines[0]
+    delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
+    if first_line.count("\t") > max(first_line.count(","), first_line.count(";")):
+        delimiter = "\t"
+
+    reader = csv.reader(io.StringIO("\n".join(lines)), delimiter=delimiter)
+    rows = list(reader)
+    if not rows:
+        return jsonify({"success": False, "message": "Format CSV tidak valid"}), 400
+
+    # Deteksi header
+    header_raw = [c.strip().lower().replace("_", " ") for c in rows[0]]
+    has_header = any(k in header_raw for k in ["nisn", "username", "nama", "nama siswa", "kelas", "jenis kelamin", "jk"])
+
+    idx_nisn, idx_nama, idx_jk, idx_kelas = 0, 1, 2, 3
+    data_rows = rows[1:] if has_header else rows
+
+    if has_header:
+        for i, col in enumerate(header_raw):
+            if col in ["nisn", "username", "no induk", "nis"]:
+                idx_nisn = i
+            elif col in ["nama", "nama siswa", "nama lengkap", "name"]:
+                idx_nama = i
+            elif col in ["jenis kelamin", "jk", "gender", "kelamin", "l/p"]:
+                idx_jk = i
+            elif col in ["kelas", "rombel", "role", "nama kelas"]:
+                idx_kelas = i
+
+    parsed = []
+    for r in data_rows:
+        if not r or all(not c.strip() for c in r):
+            continue
+        nisn = r[idx_nisn].strip() if idx_nisn < len(r) else ""
+        nama = r[idx_nama].strip() if idx_nama < len(r) else ""
+        jk = r[idx_jk].strip().upper() if idx_jk < len(r) else ""
+        kelas = r[idx_kelas].strip() if idx_kelas < len(r) else ""
+
+        if not nisn:
+            continue
+        if not nama:
+            nama = nisn
+        if jk in ["LAKI-LAKI", "LAKI LAKI", "PRIA", "MALE"]:
+            jk = "L"
+        elif jk in ["PEREMPUAN", "WANITA", "FEMALE"]:
+            jk = "P"
+
+        parsed.append({
+            "nisn": nisn,
+            "username": nisn,
+            "name": nama,
+            "jenis_kelamin": jk,
+            "kelas": kelas
+        })
+
+    if not parsed:
+        return jsonify({"success": False, "message": "Tidak ditemukan baris siswa dengan NISN valid di CSV"}), 400
+
+    return jsonify({"success": True, "count": len(parsed), "students": parsed})
+
 @app.route("/api/users/bulk", methods=["POST"])
 def api_users_bulk():
     data = request.json or {}
@@ -330,29 +444,36 @@ def api_users_bulk():
     raw_users = data.get("users", [])
     default_pwd = data.get("default_password", "")
     pwd_mode = data.get("password_mode", "nisn")
+    auto_create_role = data.get("auto_create_role", True)
 
-    if not role_id:
+    default_ws = "/Lab Siswa"
+    default_role_name = ""
+    if role_id:
+        role_res = run_query(f"SELECT * FROM user_roles WHERE user_role_id='{role_id}';")
+        if role_res:
+            default_ws = "/" + (role_res[0].get("user_role_workspace") or "/Lab Siswa").strip("/")
+            default_role_name = role_res[0].get("user_role_name") or ""
+        else:
+            return jsonify({"success": False, "message": "Role tidak ditemukan"}), 404
+    elif not raw_users:
         return jsonify({"success": False, "message": "Role ID harus dipilih"}), 400
-
-    role_res = run_query(f"SELECT * FROM user_roles WHERE user_role_id='{role_id}';")
-    if not role_res:
-        return jsonify({"success": False, "message": "Role tidak ditemukan"}), 404
-    
-    role = role_res[0]
-    raw_ws = role.get("user_role_workspace") or "/Lab Siswa"
-    workspace = "/" + raw_ws.strip("/")
 
     created = []
     skipped = []
+    role_cache = {}
 
     for item in raw_users:
         if isinstance(item, str):
             uname = item.strip()
             name = uname
+            gender = ""
+            item_kelas = ""
             pwd = uname if pwd_mode == "nisn" else default_pwd
         else:
-            uname = str(item.get("username", "")).strip()
-            name = item.get("name") or uname
+            uname = str(item.get("username") or item.get("nisn") or "").strip()
+            name = str(item.get("name") or item.get("nama") or uname).strip()
+            gender = str(item.get("jenis_kelamin") or item.get("gender") or "").strip()
+            item_kelas = str(item.get("kelas") or "").strip()
             if pwd_mode == "nisn":
                 pwd = uname
             elif pwd_mode == "uniform":
@@ -363,24 +484,51 @@ def api_users_bulk():
         if not uname:
             continue
 
-        exists = run_query(f"SELECT pod FROM users WHERE username='{uname}';")
+        target_role_id = role_id
+        target_ws = default_ws
+        target_kelas = default_role_name
+
+        if item_kelas:
+            ckey = item_kelas.lower()
+            if ckey in role_cache:
+                target_role_id, target_ws = role_cache[ckey]
+            elif auto_create_role:
+                rid, rws = get_or_create_role_by_name(item_kelas)
+                if rid:
+                    target_role_id, target_ws = rid, rws
+                    role_cache[ckey] = (rid, rws)
+            target_kelas = item_kelas
+
+        if not target_role_id:
+            skipped.append({"username": uname, "reason": "Role/Kelas tidak ditentukan"})
+            continue
+
+        safe_user = uname.replace("'", "''")
+        exists = run_query(f"SELECT pod FROM users WHERE username='{safe_user}';")
         if exists:
             skipped.append({"username": uname, "reason": "Username sudah ada"})
             continue
 
         pwd_hash = hashlib.sha256(pwd.encode("utf-8")).hexdigest()
-        safe_user = uname.replace("'", "''")
         safe_name = name.replace("'", "''")
-        safe_folder = workspace.replace("'", "''")
+        safe_folder = target_ws.replace("'", "''")
+        safe_note = f"JK: {gender}".replace("'", "''") if gender else ""
 
         sql = f"""
-        INSERT INTO users (username, password, name, role, folder, user_workspace, offline, user_status, expiration)
-        VALUES ('{safe_user}', '{pwd_hash}', '{safe_name}', '{role_id}', '{safe_folder}', NULL, 1, 1, -1);
+        INSERT INTO users (username, password, name, role, folder, user_workspace, offline, user_status, expiration, note)
+        VALUES ('{safe_user}', '{pwd_hash}', '{safe_name}', '{target_role_id}', '{safe_folder}', NULL, 1, 1, -1, '{safe_note}');
         """
         if run_execute(sql):
             pod_res = run_query(f"SELECT pod FROM users WHERE username='{safe_user}';")
             new_pod = pod_res[0]["pod"] if pod_res else None
-            created.append({"username": uname, "name": name, "pod": new_pod, "password": pwd})
+            created.append({
+                "username": uname,
+                "name": name,
+                "jenis_kelamin": gender,
+                "kelas": target_kelas,
+                "pod": new_pod,
+                "password": pwd
+            })
 
     return jsonify({
         "success": True,
@@ -1841,7 +1989,21 @@ HTML_DASHBOARD = """
                 <div class="devops-card-body">
                     <div class="row g-4">
                         <div class="col-lg-5">
-                            
+
+                            <!-- CSV Import Box -->
+                            <div class="mb-3 p-3 rounded" style="background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(138, 180, 255, 0.28);">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <label class="form-label-devops mb-0 text-info">📥 IMPORT DATA SISWA (CSV)</label>
+                                    <a href="/api/users/template-csv" class="btn btn-dark-outline btn-sm py-1 px-2 mono" style="font-size: 0.72rem;">
+                                        ⬇ DOWNLOAD TEMPLATE CSV
+                                    </a>
+                                </div>
+                                <div class="text-dim small mono mb-2" style="font-size: 0.72rem;">
+                                    Format kolom: <code class="code-tag">nisn,nama,jenis_kelamin,kelas</code> (otomatis membuat role kelas jika belum ada).
+                                </div>
+                                <input type="file" id="csv-user-file" class="form-control form-control-devops form-control-sm mono" accept=".csv,text/csv" onchange="handleCsvFileUpload(this)">
+                            </div>
+
                             <!-- Role Selection -->
                             <div class="mb-3">
                                 <label class="form-label-devops">1. Target Kelas (Role)</label>
@@ -2546,9 +2708,140 @@ HTML_DASHBOARD = """
             }
         }
 
+        let parsedCsvUsers = [];
+
         function togglePasswordInput() {
             const mode = document.getElementById('bulk-pwd-mode').value;
             document.getElementById('uniform-pwd-container').style.display = (mode === 'uniform') ? 'block' : 'none';
+        }
+
+        async function handleCsvFileUpload(input) {
+            const file = input.files && input.files[0];
+            if (!file) return;
+
+            const container = document.getElementById('bulk-result-container');
+            container.innerHTML = '<div class="text-center py-4 mono text-info"><div class="spinner-border spinner-border-sm me-2"></div>Membaca & memvalidasi file CSV...</div>';
+
+            try {
+                const csvText = await file.text();
+                const res = await fetch('/api/users/parse-csv', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({csv_text: csvText})
+                });
+                const data = await res.json();
+                if (!data.success) {
+                    container.innerHTML = `<div class="alert alert-danger mono">${data.message}</div>`;
+                    input.value = '';
+                    return;
+                }
+
+                parsedCsvUsers = data.students || [];
+                renderCsvPreview(parsedCsvUsers, file.name);
+
+                if (confirm(`Ditemukan ${parsedCsvUsers.length} data siswa dari file "${file.name}".\n\nApakah Anda ingin langsung membuatkan akun user PNETLab sekalian sekarang?`)) {
+                    await submitCsvUsers();
+                }
+            } catch (err) {
+                container.innerHTML = `<div class="alert alert-danger mono">Error membaca CSV: ${err.message}</div>`;
+            } finally {
+                input.value = '';
+            }
+        }
+
+        function renderCsvPreview(students, filename) {
+            const container = document.getElementById('bulk-result-container');
+            let html = `
+            <div class="alert py-2 mb-3 mono d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc;">
+                <span><strong>PREVIEW CSV (${filename || 'file.csv'}):</strong> ${students.length} siswa siap dibuatkan akun.</span>
+                <button class="btn btn-cyan btn-sm mono" onclick="submitCsvUsers()">⚡ BUAT AKUN DARI CSV INI</button>
+            </div>
+            <div class="table-responsive rounded border border-secondary border-opacity-25" style="max-height: 320px; overflow-y: auto;">
+                <table class="table devops-table table-sm">
+                    <thead><tr><th>#</th><th>NISN</th><th>NAMA SISWA</th><th>JK</th><th>KELAS</th></tr></thead>
+                    <tbody>
+            `;
+            students.forEach((s, idx) => {
+                html += `<tr>
+                    <td class="mono text-dim">${idx + 1}</td>
+                    <td><strong class="text-light mono">${s.nisn}</strong></td>
+                    <td class="text-light">${s.name}</td>
+                    <td><span class="badge bg-secondary mono">${s.jenis_kelamin || '-'}</span></td>
+                    <td><code class="code-tag">${s.kelas || '(Ikut Role Terpilih)'}</code></td>
+                </tr>`;
+            });
+            html += `</tbody></table></div>`;
+            container.innerHTML = html;
+        }
+
+        async function submitCsvUsers() {
+            if (!parsedCsvUsers || parsedCsvUsers.length === 0) {
+                alert("Belum ada data CSV yang dimuat.");
+                return;
+            }
+            const roleId = document.getElementById('bulk-role-select').value;
+            const pwdMode = document.getElementById('bulk-pwd-mode').value;
+            const uniformPwd = document.getElementById('bulk-uniform-pwd').value;
+            if (pwdMode === 'uniform' && !uniformPwd) {
+                alert("Masukkan Kata Sandi Seragam terlebih dahulu.");
+                return;
+            }
+
+            const container = document.getElementById('bulk-result-container');
+            container.innerHTML = '<div class="text-center py-4 mono text-info"><div class="spinner-border spinner-border-sm me-2"></div>Membuat akun siswa dari CSV & menyinkronkan role kelas...</div>';
+
+            try {
+                const res = await fetch('/api/users/bulk', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        role_id: roleId,
+                        password_mode: pwdMode,
+                        default_password: uniformPwd,
+                        auto_create_role: true,
+                        users: parsedCsvUsers
+                    })
+                });
+                const result = await res.json();
+                renderBulkResult(result);
+            } catch (err) {
+                container.innerHTML = `<div class="alert alert-danger mono">Error: ${err.message}</div>`;
+            }
+        }
+
+        function renderBulkResult(result) {
+            const container = document.getElementById('bulk-result-container');
+            if (!result.success) {
+                container.innerHTML = `<div class="alert alert-danger mono">${result.message}</div>`;
+                return;
+            }
+            let html = `
+            <div class="alert py-2 mb-3 mono" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399;">
+                <strong>PROVISIONING SELESAI:</strong> ${result.created_count} akun dibuat. (${result.skipped_count} dilewati/sudah ada).
+            </div>
+            <div class="table-responsive rounded border border-secondary border-opacity-25" style="max-height: 320px; overflow-y: auto;">
+                <table class="table devops-table table-sm">
+                    <thead><tr><th>NISN / USERNAME</th><th>NAMA</th><th>KELAS</th><th>POD</th><th>KATA SANDI AWAL</th></tr></thead>
+                    <tbody>
+            `;
+            result.created.forEach(c => {
+                html += `<tr>
+                    <td><strong class="text-light mono">${c.username}</strong></td>
+                    <td class="text-light">${c.name || '-'}</td>
+                    <td><span class="badge bg-secondary mono">${c.kelas || '-'}</span></td>
+                    <td><span class="badge-pod">Pod ${c.pod}</span></td>
+                    <td><code class="code-tag">${c.password}</code></td>
+                </tr>`;
+            });
+            if (result.created.length === 0) {
+                html += `<tr><td colspan="5" class="text-center text-muted mono py-3">Semua NISN yang dimasukkan sudah terdaftar sebelumnya.</td></tr>`;
+            }
+            html += `</tbody></table></div>`;
+            container.innerHTML = html;
+
+            loadOverview();
+            loadRolesDropdown();
+            loadUsersList();
         }
 
         async function submitBulkUsers() {
