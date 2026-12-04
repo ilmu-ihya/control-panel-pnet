@@ -984,107 +984,101 @@ HTML_LOGIN = """
     <link href="/static/bootstrap.min.css?v=20261105_02" rel="stylesheet">
     <style>
         :root {
-            --bg-base: #0a0f1c;
-            --bg-surface: rgba(17, 24, 39, 0.72);
-            --border-color: rgba(148, 163, 184, 0.14);
-            --accent: #8ab4ff;
-            --accent-2: #a78bfa;
-            --text-main: #e8edf7;
-            --text-muted: #8a96ad;
+            --bg-base: #FAF8FF;
+            --surface-lowest: #FFFFFF;
+            --surface-low: #F3F2FE;
+            --surface-container: #EDEDF9;
+            --primary: #0037B0;
+            --primary-hover: #1D4ED8;
+            --on-surface: #1A1B23;
+            --on-surface-variant: #434655;
+            --outline: #747686;
+            --outline-variant: #C4C5D7;
+            --success: #15803D;
+            --warning: #B45309;
+            --error: #BA1A1A;
         }
         * { -webkit-font-smoothing: antialiased; }
         body {
             background-color: var(--bg-base);
             background-image:
-                radial-gradient(900px 600px at 12% 8%, rgba(99, 102, 241, 0.20), transparent 60%),
-                radial-gradient(800px 600px at 90% 95%, rgba(20, 184, 166, 0.14), transparent 60%),
-                radial-gradient(600px 400px at 85% 10%, rgba(167, 139, 250, 0.10), transparent 60%);
-            background-attachment: fixed;
+                radial-gradient(800px 500px at 10% 0%, rgba(0, 55, 176, 0.06), transparent 60%),
+                radial-gradient(700px 500px at 95% 100%, rgba(29, 78, 216, 0.05), transparent 60%);
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-family: "Inter", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, system-ui, sans-serif;
-            color: var(--text-main);
+            font-family: "Plus Jakarta Sans", "Lato", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            color: var(--on-surface);
             padding: 24px;
         }
         .login-card {
-            max-width: 420px;
+            max-width: 430px;
             width: 100%;
-            background: var(--bg-surface);
-            backdrop-filter: blur(18px) saturate(140%);
-            -webkit-backdrop-filter: blur(18px) saturate(140%);
-            border: 1px solid var(--border-color);
-            border-radius: 20px;
-            box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+            background: var(--surface-lowest);
+            border: 1px solid var(--outline-variant);
+            border-radius: 8px;
+            box-shadow: 0 12px 32px -12px rgba(26, 27, 35, 0.12);
             position: relative;
             overflow: hidden;
-            animation: fadeUp 0.5s ease both;
-        }
-        @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(12px); }
-            to { opacity: 1; transform: translateY(0); }
         }
         .login-card::before {
             content: '';
             position: absolute;
-            top: 0; left: 24px; right: 24px;
-            height: 1px;
-            background: linear-gradient(90deg, transparent, rgba(138, 180, 255, 0.8), rgba(167, 139, 250, 0.8), transparent);
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary), var(--primary-hover));
         }
         .terminal-header {
             display: flex;
             align-items: center;
-            gap: 7px;
-            padding: 14px 20px;
-            background: rgba(255, 255, 255, 0.02);
-            border-bottom: 1px solid var(--border-color);
+            gap: 6px;
+            padding: 12px 18px;
+            background: var(--surface-low);
+            border-bottom: 1px solid var(--outline-variant);
         }
-        .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; opacity: 0.85; }
-        .dot-red { background: #f87171; }
-        .dot-yellow { background: #fbbf24; }
-        .dot-green { background: #34d399; }
+        .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+        .dot-red { background: #DC2626; }
+        .dot-yellow { background: #D97706; }
+        .dot-green { background: #16A34A; }
         .prompt-text {
             margin-left: 8px;
             font-size: 0.74rem;
-            color: var(--text-muted);
-            font-family: "JetBrains Mono", Consolas, monospace;
-            letter-spacing: 0.3px;
+            color: var(--on-surface-variant);
+            font-family: "Red Hat Mono", "JetBrains Mono", Consolas, monospace;
+            font-weight: 500;
         }
+        .text-white, .text-light { color: var(--on-surface) !important; }
+        .text-muted { color: var(--on-surface-variant) !important; }
         .form-control-dark {
-            background: rgba(2, 6, 23, 0.55);
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            color: var(--text-main);
-            border-radius: 12px;
-            padding: 12px 16px;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+            background: var(--surface-lowest);
+            border: 1px solid var(--outline-variant);
+            color: var(--on-surface);
+            border-radius: 6px;
+            font-family: "Red Hat Mono", Consolas, monospace;
+            padding: 10px 14px;
         }
-        .form-control-dark::placeholder { color: #5b6780; }
         .form-control-dark:focus {
-            background: rgba(2, 6, 23, 0.75);
-            border-color: rgba(138, 180, 255, 0.65);
-            box-shadow: 0 0 0 4px rgba(138, 180, 255, 0.14);
-            color: #fff;
+            background: var(--surface-lowest);
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 55, 176, 0.14);
+            color: var(--on-surface);
         }
         .btn-devops {
-            background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%);
-            border: none;
-            color: #fff;
+            background: var(--primary);
+            border: 1px solid var(--primary);
+            color: #FFFFFF !important;
             font-weight: 600;
-            letter-spacing: 0.3px;
-            border-radius: 12px;
-            padding: 12px;
-            box-shadow: 0 10px 24px -10px rgba(99, 102, 241, 0.7);
-            transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+            letter-spacing: 0.2px;
+            border-radius: 6px;
+            padding: 11px;
+            transition: background-color 120ms ease-out;
         }
         .btn-devops:hover {
-            transform: translateY(-1px);
-            filter: brightness(1.08);
-            box-shadow: 0 14px 30px -10px rgba(99, 102, 241, 0.85);
-            color: #fff;
+            background: var(--primary-hover);
+            border-color: var(--primary-hover);
+            color: #FFFFFF !important;
         }
-        .btn-devops:active { transform: translateY(0); }
-        .text-muted { color: var(--text-muted) !important; }
     </style>
 </head>
 <body>
@@ -1126,7 +1120,7 @@ HTML_LOGIN = """
             </form>
 
             <div class="mt-4 pt-3 border-top border-secondary border-opacity-25 text-center">
-                <span class="badge" style="background: rgba(16, 185, 129, 0.12); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.25); font-size: 0.7rem; letter-spacing: 0.5px;">
+                <span class="badge" style="background: rgba(16, 185, 129, 0.12); color: #14532D; border: 1px solid rgba(16, 185, 129, 0.25); font-size: 0.7rem; letter-spacing: 0.5px;">
                     ● NODE-01: ONLINE (PORT 14725)
                 </span>
             </div>
@@ -1153,149 +1147,153 @@ HTML_DASHBOARD = """
     <link href="/static/bootstrap.min.css?v=20261105_02" rel="stylesheet">
     <style>
         :root {
-            --bg-base: #0a0f1c;
-            --bg-surface: rgba(17, 24, 39, 0.70);
-            --bg-surface-solid: #111827;
-            --bg-surface-alt: rgba(255, 255, 255, 0.025);
-            --bg-terminal: rgba(2, 6, 23, 0.60);
-            --border-color: rgba(148, 163, 184, 0.13);
-            --border-highlight: rgba(148, 163, 184, 0.26);
-            --cyan-primary: #8ab4ff;
-            --cyan-glow: rgba(138, 180, 255, 0.14);
-            --indigo: #818cf8;
-            --emerald: #34d399;
-            --amber: #fbbf24;
-            --rose: #fb7185;
-            --violet: #a78bfa;
-            --text-main: #e8edf7;
-            --text-muted: #9aa6bd;
-            --text-dim: #6b7790;
-            --radius-lg: 18px;
-            --radius-md: 12px;
-            --shadow-soft: 0 20px 50px -24px rgba(0, 0, 0, 0.70);
+            --bg-base: #FAF8FF;
+            --surface-lowest: #FFFFFF;
+            --surface-low: #F3F2FE;
+            --surface-container: #EDEDF9;
+            --surface-high: #E8E7F3;
+            --surface-highest: #E2E1ED;
+            --primary: #0037B0;
+            --primary-hover: #1D4ED8;
+            --primary-container: #CAD3FF;
+            --on-surface: #1A1B23;
+            --on-surface-variant: #434655;
+            --outline: #747686;
+            --outline-variant: #C4C5D7;
+            --success: #15803D;
+            --success-container: #DCFCE7;
+            --on-success-container: #14532D;
+            --warning: #B45309;
+            --warning-container: #FEF3C7;
+            --on-warning-container: #78350F;
+            --error: #BA1A1A;
+            --error-container: #FFDAD6;
+            --on-error-container: #93000A;
+
+            /* Legacy variable aliases for inline styles */
+            --bg-surface: #FFFFFF;
+            --bg-surface-alt: #F3F2FE;
+            --bg-terminal: #F3F2FE;
+            --border-color: #C4C5D7;
+            --border-highlight: #747686;
+            --cyan-primary: #0037B0;
+            --emerald: #15803D;
+            --amber: #B45309;
+            --rose: #BA1A1A;
+            --violet: #1D4ED8;
+            --text-main: #1A1B23;
+            --text-muted: #434655;
+            --text-dim: #747686;
         }
 
         * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 
         body {
             background-color: var(--bg-base);
-            background-image:
-                radial-gradient(1100px 700px at 0% 0%, rgba(99, 102, 241, 0.16), transparent 60%),
-                radial-gradient(900px 700px at 100% 100%, rgba(20, 184, 166, 0.10), transparent 60%),
-                radial-gradient(700px 500px at 100% 0%, rgba(167, 139, 250, 0.08), transparent 60%);
-            background-attachment: fixed;
-            color: var(--text-main);
-            font-family: "Inter", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, system-ui, sans-serif;
-            font-size: 0.92rem;
-            letter-spacing: 0.1px;
+            color: var(--on-surface);
+            font-family: "Lato", "Plus Jakarta Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            font-size: 0.9rem;
             min-height: 100vh;
         }
 
-        .mono {
-            font-family: "JetBrains Mono", "Cascadia Code", Consolas, "Liberation Mono", Menlo, monospace !important;
-            letter-spacing: 0.2px;
+        h1, h2, h3, h4, h5, h6, .brand-title, .metric-value {
+            font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
         }
 
-        a { color: var(--cyan-primary); }
-        .text-muted { color: var(--text-muted) !important; }
-        .text-dim { color: var(--text-dim) !important; }
-        .text-rose { color: var(--rose) !important; }
-        .text-info { color: #7dd3fc !important; }
-        .text-warning { color: var(--amber) !important; }
-        .text-success { color: var(--emerald) !important; }
-        .text-danger { color: var(--rose) !important; }
-        .text-secondary { color: var(--text-dim) !important; }
-        hr { border-color: var(--border-color); opacity: 1; }
+        .mono {
+            font-family: "Red Hat Mono", "JetBrains Mono", Consolas, monospace !important;
+        }
 
-        /* ===== Top Navbar (glass, sticky) ===== */
+        a { color: var(--primary); }
+        .text-light, .text-white { color: var(--on-surface) !important; }
+        .text-muted { color: var(--on-surface-variant) !important; }
+        .text-dim { color: var(--outline) !important; }
+        .text-secondary { color: var(--outline) !important; }
+        .text-info { color: var(--primary) !important; }
+        .text-warning { color: var(--warning) !important; }
+        .text-success { color: var(--success) !important; }
+        .text-danger, .text-rose { color: var(--error) !important; }
+        .border-secondary { border-color: var(--outline-variant) !important; }
+        hr { border-color: var(--outline-variant); opacity: 1; }
+
+        /* ===== Top Navigation Bar (Stitch Cobalt Light) ===== */
         .devops-navbar {
             position: sticky;
             top: 0;
             z-index: 1030;
-            background: rgba(10, 15, 28, 0.72);
-            backdrop-filter: blur(16px) saturate(140%);
-            -webkit-backdrop-filter: blur(16px) saturate(140%);
-            border-bottom: 1px solid var(--border-color);
-            padding: 14px 28px;
+            background: var(--surface-lowest);
+            border-bottom: 1px solid var(--outline-variant);
+            padding: 12px 24px;
         }
         .brand-title {
-            font-size: 1.02rem;
+            font-size: 1rem;
             font-weight: 700;
-            letter-spacing: 0.2px;
-            color: #fff;
+            letter-spacing: -0.15px;
+            color: var(--on-surface);
             display: flex;
             align-items: center;
             gap: 10px;
         }
         .brand-title svg {
-            padding: 6px;
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(59, 130, 246, 0.15));
-            border: 1px solid rgba(138, 180, 255, 0.25);
-            stroke: #a5b4fc;
+            padding: 5px;
+            width: 32px;
+            height: 32px;
+            border-radius: 4px;
+            background: var(--primary);
+            stroke: #FFFFFF;
         }
         .live-dot {
             width: 7px;
             height: 7px;
             border-radius: 50%;
-            background: var(--emerald);
-            box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6);
-            animation: pulse-green 2.4s infinite;
+            background: var(--success);
             display: inline-block;
-        }
-        @keyframes pulse-green {
-            0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
-            70% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
         }
 
         .status-pill {
-            background: rgba(52, 211, 153, 0.08);
-            border: 1px solid rgba(52, 211, 153, 0.22);
-            color: #6ee7b7;
-            font-size: 0.7rem;
-            padding: 4px 11px;
-            border-radius: 999px;
+            background: var(--success-container);
+            border: 1px solid rgba(21, 128, 61, 0.22);
+            color: var(--on-success-container);
+            font-size: 0.72rem;
+            padding: 3px 10px;
+            border-radius: 9999px;
             font-weight: 600;
-            letter-spacing: 0.4px;
+            letter-spacing: 0.2px;
             display: inline-flex;
             align-items: center;
-            gap: 7px;
+            gap: 6px;
         }
 
         .telemetry-badge {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--border-color);
-            color: var(--text-muted);
+            background: var(--surface-container);
+            border: 1px solid var(--outline-variant);
+            color: var(--on-surface-variant);
             font-size: 0.74rem;
-            padding: 6px 12px;
-            border-radius: 999px;
+            padding: 4px 10px;
+            border-radius: 4px;
         }
+        .telemetry-badge .text-white { color: var(--primary) !important; }
 
         /* ===== Sidebar & App Shell Layout ===== */
         .app-shell {
             display: flex;
-            min-height: calc(100vh - 65px);
+            min-height: calc(100vh - 59px);
             align-items: stretch;
         }
         .devops-sidebar {
-            width: 265px;
+            width: 260px;
             flex-shrink: 0;
-            background: rgba(10, 15, 28, 0.78);
-            backdrop-filter: blur(16px) saturate(140%);
-            -webkit-backdrop-filter: blur(16px) saturate(140%);
-            border-right: 1px solid var(--border-color);
-            padding: 18px 14px;
+            background: var(--surface-lowest);
+            border-right: 1px solid var(--outline-variant);
+            padding: 18px 12px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             position: sticky;
-            top: 63px;
-            height: calc(100vh - 63px);
+            top: 59px;
+            height: calc(100vh - 59px);
             overflow-y: auto;
-            transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s ease, opacity 0.2s ease, border-color 0.25s ease;
+            transition: width 200ms cubic-bezier(0.2, 0, 0, 1), padding 200ms ease, opacity 140ms ease, border-color 200ms ease;
             z-index: 1020;
         }
         .app-shell.sidebar-hidden .devops-sidebar {
@@ -1308,26 +1306,27 @@ HTML_DASHBOARD = """
             pointer-events: none;
         }
         .sidebar-section-label {
-            font-size: 0.66rem;
+            font-size: 0.68rem;
             font-weight: 700;
-            letter-spacing: 1.2px;
+            letter-spacing: 0.8px;
             text-transform: uppercase;
-            color: var(--text-dim);
+            color: var(--outline);
             padding: 4px 12px 10px;
         }
         .devops-nav-pills {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 4px;
         }
         .devops-nav-pills .nav-link {
             border: 1px solid transparent;
-            border-radius: 12px;
+            border-left: 3px solid transparent;
+            border-radius: 4px;
             font-weight: 600;
-            color: var(--text-muted);
-            padding: 11px 14px;
+            color: var(--on-surface-variant);
+            padding: 10px 12px;
             font-size: 0.82rem;
-            letter-spacing: 0.2px;
+            letter-spacing: 0.1px;
             background: transparent;
             cursor: pointer;
             text-align: left;
@@ -1335,408 +1334,384 @@ HTML_DASHBOARD = """
             align-items: center;
             gap: 10px;
             white-space: nowrap;
-            transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+            transition: color 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out;
         }
         .devops-nav-pills .nav-link:hover {
-            color: #fff;
-            background: rgba(255, 255, 255, 0.045);
-            transform: translateX(2px);
+            color: var(--on-surface);
+            background: var(--surface-low);
         }
         .devops-nav-pills .nav-link.active {
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(59, 130, 246, 0.18));
-            border-color: rgba(138, 180, 255, 0.28);
-            color: #fff !important;
-            box-shadow: 0 8px 22px -10px rgba(99, 102, 241, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            background: var(--surface-low);
+            border-color: var(--outline-variant);
+            border-left: 3px solid var(--primary);
+            color: var(--primary) !important;
         }
         .sidebar-footer {
             margin-top: 20px;
             padding: 12px;
-            border-radius: 12px;
-            background: rgba(255, 255, 255, 0.025);
-            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: var(--surface-low);
+            border: 1px solid var(--outline-variant);
             font-size: 0.72rem;
-            color: var(--text-dim);
+            color: var(--on-surface-variant);
         }
         .app-main {
             flex: 1;
             min-width: 0;
         }
         .btn-sidebar-toggle {
-            width: 36px;
-            height: 36px;
+            width: 34px;
+            height: 34px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
+            border-radius: 4px;
+            background: var(--surface-lowest);
+            border: 1px solid var(--outline-variant);
+            color: var(--on-surface);
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: background-color 120ms ease-out, border-color 120ms ease-out;
         }
         .btn-sidebar-toggle:hover {
-            border-color: rgba(138, 180, 255, 0.45);
-            background: rgba(138, 180, 255, 0.1);
-            color: #fff;
+            background: var(--surface-container);
+            border-color: var(--outline);
         }
         @media (max-width: 991.98px) {
             .devops-sidebar {
                 position: fixed;
                 left: 0;
-                top: 63px;
-                height: calc(100vh - 63px);
-                box-shadow: 20px 0 60px rgba(0, 0, 0, 0.75);
+                top: 59px;
+                height: calc(100vh - 59px);
+                box-shadow: 8px 0 30px rgba(26, 27, 35, 0.14);
             }
         }
 
-        /* ===== Cards & Surfaces (glass) ===== */
+        /* ===== Cards & Surfaces (Stitch Outlined Flat Cards) ===== */
         .devops-card {
-            background: var(--bg-surface);
-            backdrop-filter: blur(14px) saturate(130%);
-            -webkit-backdrop-filter: blur(14px) saturate(130%);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-lg);
-            box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.03);
-            margin-bottom: 24px;
+            background: var(--surface-lowest);
+            border: 1px solid var(--outline-variant);
+            border-radius: 6px;
+            margin-bottom: 20px;
             overflow: hidden;
-            animation: fadeUp 0.35s ease both;
-        }
-        @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
         }
         .devops-card-header {
-            padding: 18px 22px;
-            border-bottom: 1px solid var(--border-color);
-            background: var(--bg-surface-alt);
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--outline-variant);
+            background: var(--surface-low);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
             flex-wrap: wrap;
         }
-        .devops-card-header .fs-6 { font-size: 0.92rem !important; letter-spacing: 0.4px; }
+        .devops-card-header .fs-6 { font-size: 0.92rem !important; color: var(--on-surface) !important; }
         .devops-card-body {
-            padding: 22px;
+            padding: 20px;
         }
 
-        /* ===== Metric Cards ===== */
+        /* ===== Metric Cards (Hero 4-Column KPI) ===== */
         .metric-card {
-            background: var(--bg-surface);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid var(--border-color);
-            border-radius: 16px;
-            padding: 20px 20px 18px;
+            background: var(--surface-lowest);
+            border: 1px solid var(--outline-variant);
+            border-radius: 6px;
+            padding: 18px 20px;
             position: relative;
             overflow: hidden;
-            box-shadow: var(--shadow-soft);
-            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+            transition: border-color 120ms ease-out;
         }
         .metric-card:hover {
-            transform: translateY(-3px);
-            border-color: var(--border-highlight);
-            box-shadow: 0 26px 50px -24px rgba(0, 0, 0, 0.85);
+            border-color: var(--outline);
         }
         .metric-card::before {
             content: '';
             position: absolute;
-            top: 0;
-            left: 20px;
-            right: 20px;
-            height: 2px;
-            border-radius: 0 0 4px 4px;
-            opacity: 0.9;
+            top: 0; left: 0; right: 0;
+            height: 3px;
         }
-        .metric-card::after {
-            content: '';
-            position: absolute;
-            width: 140px;
-            height: 140px;
-            right: -50px;
-            top: -60px;
-            border-radius: 50%;
-            opacity: 0.12;
-            filter: blur(10px);
-            pointer-events: none;
-        }
-        .metric-blue::before { background: linear-gradient(90deg, #60a5fa, #818cf8); }
-        .metric-blue::after { background: #60a5fa; }
-        .metric-green::before { background: linear-gradient(90deg, #34d399, #2dd4bf); }
-        .metric-green::after { background: #34d399; }
-        .metric-amber::before { background: linear-gradient(90deg, #fbbf24, #f97316); }
-        .metric-amber::after { background: #fbbf24; }
-        .metric-purple::before { background: linear-gradient(90deg, #a78bfa, #f472b6); }
-        .metric-purple::after { background: #a78bfa; }
+        .metric-blue::before { background: var(--primary); }
+        .metric-green::before { background: var(--success); }
+        .metric-amber::before { background: var(--warning); }
+        .metric-purple::before { background: var(--primary-hover); }
 
         .metric-label {
-            font-size: 0.7rem;
-            font-weight: 600;
+            font-size: 0.72rem;
+            font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--text-dim);
-            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+            color: var(--on-surface-variant);
+            margin-bottom: 6px;
         }
         .metric-value {
-            font-size: 1.85rem;
+            font-size: 1.75rem;
             font-weight: 700;
-            color: #fff;
+            color: var(--on-surface);
             margin-bottom: 4px;
-            letter-spacing: -0.5px;
-            font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+            letter-spacing: -0.4px;
             font-variant-numeric: tabular-nums;
         }
         .metric-sub {
             font-size: 0.78rem;
-            color: var(--text-muted);
+            color: var(--on-surface-variant);
         }
 
         /* ===== Progress bars ===== */
         .devops-progress {
             height: 6px;
-            background: rgba(148, 163, 184, 0.12);
-            border-radius: 999px;
+            background: var(--surface-high);
+            border-radius: 9999px;
             overflow: hidden;
             margin-top: 10px;
         }
         .devops-progress-bar {
             height: 100%;
-            border-radius: 999px;
-            transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+            border-radius: 9999px;
+            transition: width 300ms ease-out;
         }
-        .bg-cyan-glow { background: linear-gradient(90deg, #60a5fa, #818cf8); }
-        .bg-green-glow { background: linear-gradient(90deg, #34d399, #2dd4bf); }
+        .bg-cyan-glow { background: var(--primary); }
+        .bg-green-glow { background: var(--success); }
 
         /* ===== Tables ===== */
-        .table-responsive { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+        .table-responsive { border-radius: 0 0 6px 6px; }
         .devops-table {
-            color: var(--text-main);
+            color: var(--on-surface);
             margin-bottom: 0;
             vertical-align: middle;
             --bs-table-bg: transparent;
         }
         .devops-table thead th {
-            background: rgba(2, 6, 23, 0.45) !important;
-            color: var(--text-dim) !important;
-            border-bottom: 1px solid var(--border-color) !important;
+            background: var(--surface-low) !important;
+            color: var(--on-surface-variant) !important;
+            border-bottom: 1px solid var(--outline-variant) !important;
             border-top: none !important;
-            font-size: 0.68rem;
+            font-size: 0.7rem;
             text-transform: uppercase;
-            letter-spacing: 0.9px;
-            font-weight: 600;
-            padding: 13px 16px;
+            letter-spacing: 0.4px;
+            font-weight: 700;
+            padding: 11px 16px;
             white-space: nowrap;
         }
         .devops-table tbody td {
-            background: transparent !important;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.07) !important;
-            color: var(--text-main) !important;
-            padding: 13px 16px;
+            background: var(--surface-lowest) !important;
+            border-bottom: 1px solid var(--outline-variant) !important;
+            color: var(--on-surface) !important;
+            padding: 12px 16px;
             font-size: 0.85rem;
-            transition: background 0.15s ease;
+            transition: background-color 120ms ease-out;
         }
         .devops-table tbody tr:last-child td { border-bottom: none !important; }
         .devops-table tbody tr:hover td {
-            background: rgba(138, 180, 255, 0.045) !important;
+            background: var(--surface-low) !important;
         }
 
         /* ===== Badges & Tags ===== */
         .badge {
             font-weight: 600;
-            letter-spacing: 0.3px;
-            border-radius: 999px;
-            padding: 0.42em 0.8em;
+            letter-spacing: 0.2px;
+            border-radius: 9999px;
+            padding: 0.38em 0.75em;
         }
         .badge.bg-secondary {
-            background: rgba(148, 163, 184, 0.12) !important;
-            color: var(--text-muted) !important;
-            border: 1px solid rgba(148, 163, 184, 0.18);
+            background: var(--surface-container) !important;
+            color: var(--on-surface-variant) !important;
+            border: 1px solid var(--outline-variant);
+        }
+        .badge.bg-primary {
+            background: var(--primary) !important;
+            color: #FFFFFF !important;
+        }
+        .badge.bg-success {
+            background: var(--success-container) !important;
+            color: var(--on-success-container) !important;
+            border: 1px solid rgba(21, 128, 61, 0.22);
+        }
+        .badge.bg-danger {
+            background: var(--error-container) !important;
+            color: var(--on-error-container) !important;
+            border: 1px solid rgba(186, 26, 26, 0.22);
+        }
+        .badge.bg-warning {
+            background: var(--warning-container) !important;
+            color: var(--on-warning-container) !important;
         }
         .badge-pod {
-            background: rgba(129, 140, 248, 0.12);
-            border: 1px solid rgba(129, 140, 248, 0.28);
-            color: #c7d2fe;
-            font-family: "JetBrains Mono", Consolas, monospace;
+            background: var(--surface-container);
+            border: 1px solid var(--outline-variant);
+            color: var(--primary);
+            font-family: "Red Hat Mono", Consolas, monospace;
             font-weight: 600;
-            font-size: 0.72rem;
-            padding: 4px 10px;
-            border-radius: 999px;
-            letter-spacing: 0.3px;
+            font-size: 0.74rem;
+            padding: 3px 9px;
+            border-radius: 4px;
             white-space: nowrap;
         }
         .code-tag, code {
-            background: rgba(2, 6, 23, 0.55);
-            border: 1px solid var(--border-color);
-            color: #a5c8ff;
-            font-family: "JetBrains Mono", Consolas, monospace;
-            padding: 2px 8px;
-            border-radius: 7px;
+            background: var(--surface-low);
+            border: 1px solid var(--outline-variant);
+            color: var(--primary);
+            font-family: "Red Hat Mono", Consolas, monospace;
+            padding: 2px 7px;
+            border-radius: 4px;
             font-size: 0.78rem;
         }
 
         /* ===== Forms & Inputs ===== */
         .form-label-devops {
             font-size: 0.72rem;
-            font-weight: 600;
-            color: var(--text-muted);
-            letter-spacing: 0.7px;
+            font-weight: 700;
+            color: var(--on-surface-variant);
+            letter-spacing: 0.4px;
             text-transform: uppercase;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
         }
         .form-control-devops, .form-select-devops {
-            background-color: rgba(2, 6, 23, 0.55) !important;
-            border: 1px solid rgba(148, 163, 184, 0.18) !important;
-            color: var(--text-main) !important;
-            border-radius: var(--radius-md) !important;
-            padding: 10px 14px;
-            font-size: 0.88rem;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+            background-color: var(--surface-lowest) !important;
+            border: 1px solid var(--outline-variant) !important;
+            color: var(--on-surface) !important;
+            border-radius: 4px !important;
+            padding: 8px 12px;
+            font-size: 0.87rem;
+            transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
         }
-        .form-control-devops::placeholder { color: #5b6780 !important; }
+        .form-control-devops::placeholder { color: var(--outline) !important; }
         .form-control-devops:focus, .form-select-devops:focus {
-            background-color: rgba(2, 6, 23, 0.75) !important;
-            border-color: rgba(138, 180, 255, 0.6) !important;
-            box-shadow: 0 0 0 4px rgba(138, 180, 255, 0.13) !important;
-            color: #fff !important;
+            background-color: var(--surface-lowest) !important;
+            border-color: var(--primary) !important;
+            box-shadow: 0 0 0 3px rgba(0, 55, 176, 0.12) !important;
+            color: var(--on-surface) !important;
         }
-        .form-select-devops option { background: #111827; color: var(--text-main); }
+        .form-select-devops option { background: #FFFFFF; color: var(--on-surface); }
         .form-check-input {
-            background-color: rgba(2, 6, 23, 0.6) !important;
-            border-color: rgba(148, 163, 184, 0.3) !important;
+            background-color: var(--surface-lowest) !important;
+            border-color: var(--outline) !important;
             cursor: pointer;
         }
         .form-check-input:checked {
-            background-color: #6366f1 !important;
-            border-color: #6366f1 !important;
+            background-color: var(--primary) !important;
+            border-color: var(--primary) !important;
         }
-        .form-check-input:focus { box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2) !important; }
-        .form-switch .form-check-input:checked { background-color: #6366f1 !important; }
 
-        /* ===== Buttons ===== */
-        .btn { border-radius: var(--radius-md); font-weight: 600; letter-spacing: 0.2px; }
+        /* ===== Buttons (Stitch Cobalt Action Tokens) ===== */
+        .btn { border-radius: 4px; font-weight: 600; letter-spacing: 0.1px; }
         .btn-cyan, .btn-primary {
-            background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%) !important;
-            border: none !important;
-            color: #fff !important;
+            background: var(--primary) !important;
+            border: 1px solid var(--primary) !important;
+            color: #FFFFFF !important;
             font-weight: 600;
-            border-radius: var(--radius-md);
-            box-shadow: 0 10px 24px -12px rgba(99, 102, 241, 0.8);
-            transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+            border-radius: 4px;
+            transition: background-color 120ms ease-out;
         }
         .btn-cyan:hover, .btn-primary:hover {
-            transform: translateY(-1px);
-            filter: brightness(1.08);
-            box-shadow: 0 14px 28px -12px rgba(99, 102, 241, 0.95);
-            color: #fff !important;
+            background: var(--primary-hover) !important;
+            border-color: var(--primary-hover) !important;
+            color: #FFFFFF !important;
         }
         .btn-amber {
-            background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
-            border: none;
-            color: #1a1206;
-            font-weight: 700;
-            border-radius: var(--radius-md);
-            box-shadow: 0 10px 24px -12px rgba(245, 158, 11, 0.8);
-            transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+            background: var(--warning-container);
+            border: 1px solid rgba(180, 83, 9, 0.35);
+            color: var(--on-warning-container);
+            font-weight: 600;
+            border-radius: 4px;
         }
         .btn-amber:hover {
-            transform: translateY(-1px);
-            filter: brightness(1.06);
-            box-shadow: 0 14px 28px -12px rgba(245, 158, 11, 0.95);
-            color: #1a1206;
+            background: var(--warning);
+            border-color: var(--warning);
+            color: #FFFFFF;
         }
         .btn-rose {
-            background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
-            border: none;
-            color: #fff;
+            background: var(--error);
+            border: 1px solid var(--error);
+            color: #FFFFFF;
             font-weight: 600;
-            border-radius: var(--radius-md);
-            box-shadow: 0 10px 24px -12px rgba(244, 63, 94, 0.8);
-            transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+            border-radius: 4px;
         }
         .btn-rose:hover {
-            transform: translateY(-1px);
-            filter: brightness(1.06);
-            box-shadow: 0 14px 28px -12px rgba(244, 63, 94, 0.95);
-            color: #fff;
+            background: #93000A;
+            border-color: #93000A;
+            color: #FFFFFF;
         }
         .btn-amber:disabled, .btn-rose:disabled, .btn-cyan:disabled {
-            opacity: 0.4;
-            box-shadow: none;
-            transform: none;
-            filter: grayscale(0.3);
+            opacity: 0.45;
         }
         .btn-dark-outline {
-            background: rgba(255, 255, 255, 0.025);
-            border: 1px solid rgba(148, 163, 184, 0.2);
-            color: var(--text-muted);
-            border-radius: var(--radius-md);
+            background: var(--surface-lowest);
+            border: 1px solid var(--outline-variant);
+            color: var(--on-surface);
+            border-radius: 4px;
             font-size: 0.8rem;
-            transition: all 0.2s ease;
+            transition: background-color 120ms ease-out, border-color 120ms ease-out;
         }
         .btn-dark-outline:hover {
-            border-color: rgba(138, 180, 255, 0.45);
-            color: #fff;
-            background: rgba(138, 180, 255, 0.07);
+            background: var(--surface-container);
+            border-color: var(--outline);
+            color: var(--on-surface);
         }
         .btn-outline-danger {
-            border-color: rgba(251, 113, 133, 0.4);
-            color: var(--rose);
-            border-radius: 999px !important;
+            background: var(--error-container);
+            border: 1px solid rgba(186, 26, 26, 0.25);
+            color: var(--on-error-container);
+            border-radius: 4px !important;
         }
         .btn-outline-danger:hover {
-            background: rgba(251, 113, 133, 0.12);
-            border-color: var(--rose);
-            color: #fff;
+            background: var(--error);
+            border-color: var(--error);
+            color: #FFFFFF;
         }
 
-        /* ===== Terminal Window Widget ===== */
+        /* ===== Terminal Window Widget (Clean Light Console) ===== */
         .terminal-box {
-            background: var(--bg-terminal);
-            border: 1px solid var(--border-color);
-            border-radius: 14px;
+            background: var(--surface-low);
+            border: 1px solid var(--outline-variant);
+            border-radius: 6px;
             overflow: hidden;
-            font-family: "JetBrains Mono", Consolas, monospace;
+            font-family: "Red Hat Mono", Consolas, monospace;
         }
         .terminal-topbar {
-            background: rgba(255, 255, 255, 0.025);
-            padding: 10px 14px;
-            border-bottom: 1px solid var(--border-color);
+            background: var(--surface-container);
+            padding: 8px 14px;
+            border-bottom: 1px solid var(--outline-variant);
             display: flex;
             align-items: center;
-            gap: 7px;
+            gap: 6px;
         }
+        .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+        .dot-red { background: #DC2626; }
+        .dot-yellow { background: #D97706; }
+        .dot-green { background: #16A34A; }
+        .prompt-text { margin-left: 6px; font-size: 0.72rem; color: var(--on-surface-variant); }
         .terminal-content {
-            padding: 14px;
+            padding: 12px 14px;
             max-height: 280px;
             overflow-y: auto;
             font-size: 0.78rem;
-            line-height: 1.6;
+            line-height: 1.55;
+            color: var(--on-surface);
         }
 
         /* ===== Bootstrap Modal / Alerts ===== */
-        .modal-backdrop.show { opacity: 0.6; backdrop-filter: blur(4px); }
         .modal-content {
-            background: rgba(17, 24, 39, 0.92) !important;
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border: 1px solid var(--border-color) !important;
-            border-radius: var(--radius-lg) !important;
-            box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.9) !important;
-            color: var(--text-main);
+            background: var(--surface-lowest) !important;
+            border: 1px solid var(--outline-variant) !important;
+            border-radius: 8px !important;
+            box-shadow: 0 24px 60px -16px rgba(26, 27, 35, 0.25) !important;
+            color: var(--on-surface);
         }
-        .modal-header, .modal-footer { border-color: var(--border-color) !important; }
-        .alert { border-radius: var(--radius-md); border-width: 1px; }
-        .spinner-border { color: var(--cyan-primary); }
+        .modal-header, .modal-footer {
+            background: var(--surface-low);
+            border-color: var(--outline-variant) !important;
+        }
+        .btn-close-white { filter: none !important; }
+        .alert { border-radius: 6px; border-width: 1px; }
+        .spinner-border { color: var(--primary); }
 
         /* ===== Layout spacing ===== */
-        .container-fluid.px-4 { max-width: 1600px; margin-left: auto; margin-right: auto; }
+        .container-fluid.px-4 { max-width: 1520px; margin-left: auto; margin-right: auto; }
 
         /* ===== Custom Scrollbar ===== */
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.18); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.32); background-clip: padding-box; }
-        ::selection { background: rgba(129, 140, 248, 0.35); color: #fff; }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: var(--surface-low); }
+        ::-webkit-scrollbar-thumb { background: var(--outline-variant); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--outline); }
+        ::selection { background: var(--primary-container); color: var(--on-surface); }
     </style>
 </head>
 <body>
@@ -2008,7 +1983,7 @@ HTML_DASHBOARD = """
                             <div class="mb-3">
                                 <label class="form-label-devops">1. Target Kelas (Role)</label>
                                 <select id="bulk-role-select" class="form-select form-select-devops mono"></select>
-                                <div class="p-2 mt-2 rounded mono small" style="background: #090e17; border: 1px solid var(--border-color);" id="bulk-workspace-hint">
+                                <div class="p-2 mt-2 rounded mono small" style="background: var(--surface-low); border: 1px solid var(--border-color);" id="bulk-workspace-hint">
                                     WORKSPACE TARGET: -
                                 </div>
                             </div>
@@ -2043,7 +2018,7 @@ HTML_DASHBOARD = """
                         <div class="col-lg-7">
                             <label class="form-label-devops">TELEMETRI HASIL PEMBUATAN AKUN</label>
                             <div id="bulk-result-container">
-                                <div class="p-5 text-center rounded border" style="background: #090e17; border-color: var(--border-color) !important;">
+                                <div class="p-5 text-center rounded border" style="background: var(--surface-low); border-color: var(--border-color) !important;">
                                     <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="mb-2">
                                         <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
                                         <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
@@ -2064,12 +2039,12 @@ HTML_DASHBOARD = """
             <div class="devops-card" style="border-top: 3px solid var(--amber) !important;">
                 <div class="devops-card-header" style="background: rgba(245, 158, 11, 0.05);">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4);">
+                        <span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #78350F; border: 1px solid rgba(245, 158, 11, 0.4);">
                             BATCH DEPLOYER
                         </span>
                         <span class="mono fw-bold text-white fs-6">ORCHESTRATOR TOPOLOGI SATU KELAS (OTOMATIS)</span>
                     </div>
-                    <span class="badge mono" id="batch-workspace-badge" style="background: #090e17; border: 1px solid var(--border-color); color: var(--cyan-primary);">
+                    <span class="badge mono" id="batch-workspace-badge" style="background: var(--surface-low); border: 1px solid var(--border-color); color: var(--cyan-primary);">
                         WORKSPACE: /Lab Siswa/11 TKJ 2
                     </span>
                 </div>
@@ -2184,17 +2159,17 @@ HTML_DASHBOARD = """
                 <div class="devops-card-body pb-0">
                     
                     <!-- Search & Action Bar -->
-                    <div class="d-flex flex-wrap justify-content-between align-items-center p-3 rounded mb-3" style="background: #090e17; border: 1px solid var(--border-color);">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center p-3 rounded mb-3" style="background: var(--surface-low); border: 1px solid var(--border-color);">
                         <div class="d-flex align-items-center gap-3 mb-2 mb-md-0">
                             <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="check-all-users" onchange="toggleSelectAllUsers(this)" style="background-color: #0f172a; border-color: #334155;">
+                                <input class="form-check-input" type="checkbox" id="check-all-users" onchange="toggleSelectAllUsers(this)" style="background-color: var(--surface-lowest); border-color: var(--outline);">
                                 <label class="form-check-label mono small text-muted" for="check-all-users">PILIH SEMUA</label>
                             </div>
                             <span id="selected-users-count" class="badge mono" style="background: rgba(14, 165, 233, 0.2); color: var(--cyan-primary); border: 1px solid rgba(14, 165, 233, 0.4);">
                                 0 DIPILIH
                             </span>
                             <div class="form-check form-switch small ms-2">
-                                <input class="form-check-input" type="checkbox" id="delete-associated-labs" style="background-color: #0f172a; border-color: #334155;">
+                                <input class="form-check-input" type="checkbox" id="delete-associated-labs" style="background-color: var(--surface-lowest); border-color: var(--outline);">
                                 <label class="form-check-label text-rose mono small fw-semibold" for="delete-associated-labs">
                                     [BAHAYA] Hapus juga file lab (.unl) terkait dari server
                                 </label>
@@ -2306,10 +2281,10 @@ HTML_DASHBOARD = """
                     </div>
                 </div>
                 <div class="devops-card-body pb-0">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center p-3 rounded mb-3" style="background: #090e17; border: 1px solid var(--border-color);">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center p-3 rounded mb-3" style="background: var(--surface-low); border: 1px solid var(--border-color);">
                         <div class="d-flex align-items-center gap-3 mb-2 mb-md-0">
                             <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="check-all-sessions" onchange="toggleSelectAllSessions(this)" style="background-color: #0f172a; border-color: #334155;">
+                                <input class="form-check-input" type="checkbox" id="check-all-sessions" onchange="toggleSelectAllSessions(this)" style="background-color: var(--surface-lowest); border-color: var(--outline);">
                                 <label class="form-check-label mono small text-muted" for="check-all-sessions">PILIH SEMUA</label>
                             </div>
                             <span id="selected-sessions-count" class="badge mono" style="background: rgba(14, 165, 233, 0.2); color: var(--cyan-primary); border: 1px solid rgba(14, 165, 233, 0.4);">
@@ -2653,7 +2628,7 @@ HTML_DASHBOARD = """
             btn.disabled = true;
             btn.innerHTML = '⏳ SEDANG MEMBUAT FILE LAB...';
             resultBox.style.display = 'block';
-            resultBox.innerHTML = '<div class="p-3 text-center rounded border border-warning" style="background:#090e17;"><div class="spinner-border spinner-border-sm text-warning me-2"></div>Menyalin topologi master dan menyetel izin Pod siswa...</div>';
+            resultBox.innerHTML = '<div class="p-3 text-center rounded border border-warning" style="background: var(--surface-low);"><div class="spinner-border spinner-border-sm text-warning me-2"></div>Menyalin topologi master dan menyetel izin Pod siswa...</div>';
 
             try {
                 const res = await fetch('/api/labs/clone-batch-for-class', {
@@ -2670,7 +2645,7 @@ HTML_DASHBOARD = """
 
                 if (result.success) {
                     let html = `
-                    <div class="alert py-2 mb-2 mono" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399;">
+                    <div class="alert py-2 mb-2 mono" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #14532D;">
                         <strong>✓ BERHASIL:</strong> Dibuat <strong>${result.created_count} file lab baru</strong> di folder <code>${result.workspace}</code> (${result.skipped_count} dilewati karena sudah ada).
                     </div>
                     `;
@@ -2752,7 +2727,7 @@ HTML_DASHBOARD = """
         function renderCsvPreview(students, filename) {
             const container = document.getElementById('bulk-result-container');
             let html = `
-            <div class="alert py-2 mb-3 mono d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc;">
+            <div class="alert py-2 mb-3 mono d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); color: #0037B0;">
                 <span><strong>PREVIEW CSV (${filename || 'file.csv'}):</strong> ${students.length} siswa siap dibuatkan akun.</span>
                 <button class="btn btn-cyan btn-sm mono" onclick="submitCsvUsers()">⚡ BUAT AKUN DARI CSV INI</button>
             </div>
@@ -2816,7 +2791,7 @@ HTML_DASHBOARD = """
                 return;
             }
             let html = `
-            <div class="alert py-2 mb-3 mono" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399;">
+            <div class="alert py-2 mb-3 mono" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #14532D;">
                 <strong>PROVISIONING SELESAI:</strong> ${result.created_count} akun dibuat. (${result.skipped_count} dilewati/sudah ada).
             </div>
             <div class="table-responsive rounded border border-secondary border-opacity-25" style="max-height: 320px; overflow-y: auto;">
@@ -2882,7 +2857,7 @@ HTML_DASHBOARD = """
                 const result = await res.json();
                 if (result.success) {
                     let html = `
-                    <div class="alert py-2 mb-3 mono" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399;">
+                    <div class="alert py-2 mb-3 mono" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #14532D;">
                         <strong>PROVISIONING SELESAI:</strong> ${result.created_count} akun dibuat. (${result.skipped_count} dilewati/sudah ada).
                     </div>
                     <div class="table-responsive rounded border border-secondary border-opacity-25" style="max-height: 320px; overflow-y: auto;">
@@ -3083,7 +3058,7 @@ HTML_DASHBOARD = """
                 const isAdmin = u.role === '0';
                 const statusBadge = u.user_status == '1' ? '<span class="status-pill mono">AKTIF</span>' : '<span class="badge bg-secondary mono">NONAKTIF</span>';
                 const sName = (u.name && u.name !== 'NULL') ? u.name : '-';
-                const chkBox = isAdmin ? '<span class="text-dim">🔒</span>' : `<input type="checkbox" class="form-check-input user-row-check" value="${u.pod}" data-username="${u.username}" data-name="${sName}" onchange="updateSelectedCount()" style="background-color: #0f172a; border-color: #334155;">`;
+                const chkBox = isAdmin ? '<span class="text-dim">🔒</span>' : `<input type="checkbox" class="form-check-input user-row-check" value="${u.pod}" data-username="${u.username}" data-name="${sName}" onchange="updateSelectedCount()" style="background-color: var(--surface-lowest); border-color: var(--outline);">`;
                 const delBtn = isAdmin ? '' : `<button class="btn btn-sm btn-dark-outline py-0 px-2 text-danger mono" title="Hapus Akun Ini" onclick="deleteSingleUser('${u.pod}', '${u.username}')">✕</button>`;
 
                 rows += `
@@ -3328,7 +3303,7 @@ HTML_DASHBOARD = """
             let rows = '';
             sessions.forEach(s => {
                 const sName = (s.student_name && s.student_name !== 'NULL') ? s.student_name : '-';
-                const chkBox = `<input type="checkbox" class="form-check-input session-row-check" value="${s.lab_session_id}" data-pod="${s.lab_session_pod}" data-name="${sName}" onchange="updateSelectedSessionsCount()" style="background-color: #0f172a; border-color: #334155;">`;
+                const chkBox = `<input type="checkbox" class="form-check-input session-row-check" value="${s.lab_session_id}" data-pod="${s.lab_session_pod}" data-name="${sName}" onchange="updateSelectedSessionsCount()" style="background-color: var(--surface-lowest); border-color: var(--outline);">`;
                 const statusBadge = s.is_running 
                     ? '<span class="status-pill mono">● MENYALA</span>' 
                     : '<span class="badge bg-secondary mono">○ IDLE</span>';
