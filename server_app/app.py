@@ -294,6 +294,43 @@ def _parse_nullable_float(val):
     except Exception:
         return "NULL"
 
+def list_lab_workspace_folders():
+    """Mengembalikan daftar direktori nyata di LABS_DIR (/opt/unetlab/labs)."""
+    folders = ["/"]
+    if os.path.exists(LABS_DIR):
+        for root_dir, dirs, _ in os.walk(LABS_DIR):
+            dirs[:] = sorted([d for d in dirs if not d.startswith(".")])
+            for d in dirs:
+                full_p = os.path.join(root_dir, d)
+                rel_p = "/" + os.path.relpath(full_p, LABS_DIR).replace("\\", "/").strip("/")
+                folders.append(rel_p)
+    return folders
+
+@app.route("/api/labs/folders")
+def api_labs_folders():
+    return jsonify({"success": True, "folders": list_lab_workspace_folders()})
+
+@app.route("/api/labs/folders/create", methods=["POST"])
+def api_labs_folders_create():
+    data = request.json or {}
+    parent = "/" + str(data.get("parent", "/Lab Siswa")).strip("/")
+    folder_name = re.sub(r'[<>:"/\\|?*]', '', str(data.get("folder_name", ""))).strip()
+    if not folder_name:
+        return jsonify({"success": False, "message": "Nama folder tidak boleh kosong"}), 400
+
+    rel_path = f"{parent}/{folder_name}" if parent != "/" else f"/{folder_name}"
+    rel_path = "/" + rel_path.strip("/")
+    full_path = os.path.abspath(os.path.join(LABS_DIR, rel_path.strip("/")))
+    if not full_path.startswith(os.path.abspath(LABS_DIR)):
+        return jsonify({"success": False, "message": "Path folder tidak valid"}), 400
+
+    os.makedirs(full_path, exist_ok=True)
+    try:
+        subprocess.run(["chown", "-R", "www-data:www-data", full_path])
+    except Exception:
+        pass
+    return jsonify({"success": True, "path": rel_path, "folders": list_lab_workspace_folders()})
+
 @app.route("/api/roles/create", methods=["POST"])
 def api_roles_create():
     data = request.json or {}
@@ -303,10 +340,11 @@ def api_roles_create():
 
     raw_ws = str(data.get("workspace", "")).strip()
     if not raw_ws:
-        raw_ws = f"/Lab Siswa/{role_name}"
-    if not raw_ws.startswith("/"):
-        raw_ws = "/" + raw_ws
-    raw_ws = "/" + raw_ws.strip("/")
+        return jsonify({"success": False, "message": "Role Workspace wajib dipilih dari direktori yang ada"}), 400
+    raw_ws = "/" if raw_ws == "/" else "/" + raw_ws.strip("/")
+    target_dir = os.path.abspath(os.path.join(LABS_DIR, raw_ws.strip("/")))
+    if not target_dir.startswith(os.path.abspath(LABS_DIR)) or not os.path.isdir(target_dir):
+        return jsonify({"success": False, "message": f"Direktori workspace '{raw_ws}' belum ada di /opt/unetlab/labs. Pilih direktori yang tersedia atau buat folder dulu."}), 400
 
     safe_name = role_name.replace("'", "''")
     dup = run_query(f"SELECT user_role_id FROM user_roles WHERE LOWER(user_role_name) = LOWER('{safe_name}');")
@@ -327,12 +365,7 @@ def api_roles_create():
     if not run_execute(sql):
         return jsonify({"success": False, "message": "Gagal menyimpan role ke database"}), 500
 
-    target_dir = os.path.join(LABS_DIR, raw_ws.strip("/"))
-    try:
-        os.makedirs(target_dir, exist_ok=True)
-        subprocess.run(["chown", "-R", "www-data:www-data", target_dir])
-    except Exception:
-        pass
+
 
     created = run_query(f"SELECT * FROM user_roles WHERE LOWER(user_role_name) = LOWER('{safe_name}') ORDER BY user_role_id DESC LIMIT 1;")
     return jsonify({"success": True, "role": created[0] if created else None})
@@ -347,8 +380,11 @@ def api_roles_update():
 
     raw_ws = str(data.get("workspace", "")).strip()
     if not raw_ws:
-        raw_ws = f"/Lab Siswa/{role_name}"
-    raw_ws = "/" + raw_ws.strip("/")
+        return jsonify({"success": False, "message": "Role Workspace wajib dipilih dari direktori yang ada"}), 400
+    raw_ws = "/" if raw_ws == "/" else "/" + raw_ws.strip("/")
+    target_dir = os.path.abspath(os.path.join(LABS_DIR, raw_ws.strip("/")))
+    if not target_dir.startswith(os.path.abspath(LABS_DIR)) or not os.path.isdir(target_dir):
+        return jsonify({"success": False, "message": f"Direktori workspace '{raw_ws}' belum ada di /opt/unetlab/labs."}), 400
 
     safe_name = role_name.replace("'", "''")
     safe_ws = raw_ws.replace("'", "''")
@@ -3605,9 +3641,57 @@ HTML_DASHBOARD = """
 
         
         let roleModalInstance = null;
-        let roleWorkspaceManuallyEdited = false;
+        let availableWorkspaceFolders = [];
 
-        function openRoleModal(roleId = null) {
+        async function loadWorkspaceFolders(selectedValue = null) {
+            const wsEl = document.getElementById('role-input-workspace');
+            if (!wsEl) return;
+            try {
+                const res = await fetch('/api/labs/folders');
+                const data = await res.json();
+                if (data.success) {
+                    availableWorkspaceFolders = data.folders || ['/'];
+                    let opts = '';
+                    availableWorkspaceFolders.forEach(f => {
+                        opts += `<option value="${f}">${f}</option>`;
+                    });
+                    wsEl.innerHTML = opts;
+                    if (selectedValue && availableWorkspaceFolders.includes(selectedValue)) {
+                        wsEl.value = selectedValue;
+                    } else if (availableWorkspaceFolders.includes('/Lab Siswa')) {
+                        wsEl.value = '/Lab Siswa';
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function createWorkspaceFolderFromModal() {
+            const parent = prompt('Masukkan folder induk (contoh: /Lab Siswa atau /):', '/Lab Siswa');
+            if (parent === null) return;
+            const defaultName = document.getElementById('role-input-name').value.trim();
+            const folderName = prompt('Masukkan nama folder baru yang akan dibuat di Workspace:', defaultName);
+            if (!folderName || !folderName.trim()) return;
+
+            try {
+                const res = await fetch('/api/labs/folders/create', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({parent: parent.trim(), folder_name: folderName.trim()})
+                });
+                const data = await res.json();
+                if (data.success) {
+                    await loadWorkspaceFolders(data.path);
+                } else {
+                    alert('Gagal membuat folder: ' + data.message);
+                }
+            } catch (err) {
+                alert('Error: ' + err.message);
+            }
+        }
+
+        async function openRoleModal(roleId = null) {
             if (!roleModalInstance) {
                 const el = document.getElementById('modalRoleEditor');
                 if (el) roleModalInstance = new bootstrap.Modal(el);
@@ -3615,43 +3699,42 @@ HTML_DASHBOARD = """
             const titleEl = document.getElementById('role-modal-title');
             const idEl = document.getElementById('role-edit-id');
             const nameEl = document.getElementById('role-input-name');
-            const wsEl = document.getElementById('role-input-workspace');
             const cpuEl = document.getElementById('role-input-cpu');
             const ramEl = document.getElementById('role-input-ram');
             const hddEl = document.getElementById('role-input-hdd');
             const noteEl = document.getElementById('role-input-note');
 
-            wsEl.oninput = () => { roleWorkspaceManuallyEdited = true; };
-
+            let targetWs = '/Lab Siswa';
             if (roleId) {
                 const r = currentRoles.find(x => String(x.user_role_id) === String(roleId));
                 titleEl.innerText = `✏️ EDIT ROLE #${roleId}`;
                 idEl.value = roleId;
                 nameEl.value = r ? (r.user_role_name || '') : '';
-                wsEl.value = r ? (r.user_role_workspace || '') : '';
+                targetWs = r ? (r.user_role_workspace || '/Lab Siswa') : '/Lab Siswa';
                 cpuEl.value = (r && r.user_role_cpu && r.user_role_cpu !== 'NULL') ? r.user_role_cpu : '';
                 ramEl.value = (r && r.user_role_ram && r.user_role_ram !== 'NULL') ? r.user_role_ram : '';
                 hddEl.value = (r && r.user_role_hdd && r.user_role_hdd !== 'NULL') ? r.user_role_hdd : '';
                 noteEl.value = (r && r.user_role_note && r.user_role_note !== 'NULL') ? r.user_role_note : '';
-                roleWorkspaceManuallyEdited = true;
             } else {
                 titleEl.innerText = '+ TAMBAH ROLE / KELAS BARU';
                 idEl.value = '';
                 nameEl.value = '';
-                wsEl.value = '/Lab Siswa/';
                 cpuEl.value = '';
                 ramEl.value = '';
                 hddEl.value = '';
                 noteEl.value = '';
-                roleWorkspaceManuallyEdited = false;
             }
             if (roleModalInstance) roleModalInstance.show();
+            await loadWorkspaceFolders(targetWs);
         }
 
         function onRoleNameInput() {
-            if (roleWorkspaceManuallyEdited) return;
             const nameVal = document.getElementById('role-input-name').value.trim();
-            document.getElementById('role-input-workspace').value = nameVal ? `/Lab Siswa/${nameVal}` : '/Lab Siswa/';
+            const wsEl = document.getElementById('role-input-workspace');
+            if (!nameVal || !wsEl) return;
+            const candidate = `/Lab Siswa/${nameVal}`;
+            const match = availableWorkspaceFolders.find(f => f.toLowerCase() === candidate.toLowerCase());
+            if (match) wsEl.value = match;
         }
 
         async function saveRoleFromModal() {
@@ -3739,9 +3822,17 @@ HTML_DASHBOARD = """
                         <input type="text" id="role-input-name" class="form-control form-control-devops mono" placeholder="Contoh: 11 TKJ 1" oninput="onRoleNameInput()">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label-devops">Role Workspace *</label>
-                        <input type="text" id="role-input-workspace" class="form-control form-control-devops mono" placeholder="/Lab Siswa/11 TKJ 1">
-                        <div class="form-text text-dim mono small">Direktori tempat siswa di role ini dikurung &amp; menyimpan lab .unl.</div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label-devops mb-0">Role Workspace * (Direktori Lab)</label>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="btn btn-dark-outline btn-sm py-0 px-2 mono" style="font-size: 0.7rem;" onclick="createWorkspaceFolderFromModal()">📁 + Folder Baru</button>
+                                <button type="button" class="btn btn-dark-outline btn-sm py-0 px-2 mono" style="font-size: 0.7rem;" onclick="loadWorkspaceFolders()" title="Refresh daftar folder">⟳</button>
+                            </div>
+                        </div>
+                        <select id="role-input-workspace" class="form-select form-select-devops mono">
+                            <option value="">Memuat direktori dari /opt/unetlab/labs...</option>
+                        </select>
+                        <div class="form-text text-dim mono small">Hanya direktori yang ada di Workspace (/opt/unetlab/labs) yang dapat dipilih.</div>
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-4">
