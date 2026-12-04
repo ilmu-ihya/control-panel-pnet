@@ -220,7 +220,13 @@ def index_page():
 @app.route("/api/overview")
 def api_overview():
     stats = get_system_stats()
-    roles = run_query("SELECT user_role_id, user_role_name, user_role_workspace FROM user_roles ORDER BY user_role_id ASC;")
+    roles = run_query("""
+        SELECT ur.user_role_id, ur.user_role_name, ur.user_role_workspace, ur.user_role_note,
+               ur.user_role_cpu, ur.user_role_ram, ur.user_role_hdd,
+               (SELECT COUNT(*) FROM users u WHERE u.role = ur.user_role_id) as user_count
+        FROM user_roles ur
+        ORDER BY ur.user_role_id ASC;
+    """)
     users_count = run_query("SELECT COUNT(*) as total, SUM(role='2') as students, SUM(role='1') as teachers, SUM(role='0') as admins FROM users;")[0]
     all_labs = glob.glob(f"{LABS_DIR}/**/*.unl", recursive=True)
 
@@ -270,8 +276,128 @@ def api_overview():
 
 @app.route("/api/roles")
 def api_roles():
-    roles = run_query("SELECT user_role_id, user_role_name, user_role_workspace, user_role_note FROM user_roles ORDER BY user_role_id ASC;")
+    roles = run_query("""
+        SELECT ur.user_role_id, ur.user_role_name, ur.user_role_workspace, ur.user_role_note,
+               ur.user_role_cpu, ur.user_role_ram, ur.user_role_hdd,
+               (SELECT COUNT(*) FROM users u WHERE u.role = ur.user_role_id) as user_count
+        FROM user_roles ur
+        ORDER BY ur.user_role_id ASC;
+    """)
     return jsonify({"success": True, "roles": roles})
+
+def _parse_nullable_float(val):
+    s = str(val if val is not None else "").strip()
+    if not s or s.upper() == "NULL":
+        return "NULL"
+    try:
+        return str(float(s))
+    except Exception:
+        return "NULL"
+
+@app.route("/api/roles/create", methods=["POST"])
+def api_roles_create():
+    data = request.json or {}
+    role_name = re.sub(r'[<>:"/\\|?*]', '', str(data.get("role_name", ""))).strip()
+    if not role_name:
+        return jsonify({"success": False, "message": "Nama Role tidak boleh kosong"}), 400
+
+    raw_ws = str(data.get("workspace", "")).strip()
+    if not raw_ws:
+        raw_ws = f"/Lab Siswa/{role_name}"
+    if not raw_ws.startswith("/"):
+        raw_ws = "/" + raw_ws
+    raw_ws = "/" + raw_ws.strip("/")
+
+    safe_name = role_name.replace("'", "''")
+    dup = run_query(f"SELECT user_role_id FROM user_roles WHERE LOWER(user_role_name) = LOWER('{safe_name}');")
+    if dup:
+        return jsonify({"success": False, "message": f"Role '{role_name}' sudah ada"}), 400
+
+    safe_ws = raw_ws.replace("'", "''")
+    note_val = str(data.get("note", "")).strip()
+    safe_note = f"'{note_val.replace(chr(39), chr(39)*2)}'" if note_val else "NULL"
+    cpu_sql = _parse_nullable_float(data.get("cpu_limit"))
+    ram_sql = _parse_nullable_float(data.get("ram_limit"))
+    hdd_sql = _parse_nullable_float(data.get("hdd_limit"))
+
+    sql = f"""
+    INSERT INTO user_roles (user_role_name, user_role_workspace, user_role_note, user_role_cpu, user_role_ram, user_role_hdd)
+    VALUES ('{safe_name}', '{safe_ws}', {safe_note}, {cpu_sql}, {ram_sql}, {hdd_sql});
+    """
+    if not run_execute(sql):
+        return jsonify({"success": False, "message": "Gagal menyimpan role ke database"}), 500
+
+    target_dir = os.path.join(LABS_DIR, raw_ws.strip("/"))
+    try:
+        os.makedirs(target_dir, exist_ok=True)
+        subprocess.run(["chown", "-R", "www-data:www-data", target_dir])
+    except Exception:
+        pass
+
+    created = run_query(f"SELECT * FROM user_roles WHERE LOWER(user_role_name) = LOWER('{safe_name}') ORDER BY user_role_id DESC LIMIT 1;")
+    return jsonify({"success": True, "role": created[0] if created else None})
+
+@app.route("/api/roles/update", methods=["POST"])
+def api_roles_update():
+    data = request.json or {}
+    role_id = str(data.get("role_id", "")).strip()
+    role_name = re.sub(r'[<>:"/\\|?*]', '', str(data.get("role_name", ""))).strip()
+    if not role_id or not role_name:
+        return jsonify({"success": False, "message": "ID Role dan Nama Role wajib diisi"}), 400
+
+    raw_ws = str(data.get("workspace", "")).strip()
+    if not raw_ws:
+        raw_ws = f"/Lab Siswa/{role_name}"
+    raw_ws = "/" + raw_ws.strip("/")
+
+    safe_name = role_name.replace("'", "''")
+    safe_ws = raw_ws.replace("'", "''")
+    note_val = str(data.get("note", "")).strip()
+    safe_note = f"'{note_val.replace(chr(39), chr(39)*2)}'" if note_val else "NULL"
+    cpu_sql = _parse_nullable_float(data.get("cpu_limit"))
+    ram_sql = _parse_nullable_float(data.get("ram_limit"))
+    hdd_sql = _parse_nullable_float(data.get("hdd_limit"))
+
+    sql = f"""
+    UPDATE user_roles
+    SET user_role_name = '{safe_name}',
+        user_role_workspace = '{safe_ws}',
+        user_role_note = {safe_note},
+        user_role_cpu = {cpu_sql},
+        user_role_ram = {ram_sql},
+        user_role_hdd = {hdd_sql}
+    WHERE user_role_id = '{role_id}';
+    """
+    if not run_execute(sql):
+        return jsonify({"success": False, "message": "Gagal memperbarui role"}), 500
+
+    # Sinkronkan folder user di role tersebut (tetap jaga user_workspace = NULL!)
+    run_execute(f"UPDATE users SET folder = '{safe_ws}', user_workspace = NULL WHERE role = '{role_id}';")
+
+    target_dir = os.path.join(LABS_DIR, raw_ws.strip("/"))
+    try:
+        os.makedirs(target_dir, exist_ok=True)
+        subprocess.run(["chown", "-R", "www-data:www-data", target_dir])
+    except Exception:
+        pass
+
+    return jsonify({"success": True, "message": "Role berhasil diperbarui"})
+
+@app.route("/api/roles/delete", methods=["POST"])
+def api_roles_delete():
+    data = request.json or {}
+    role_id = str(data.get("role_id", "")).strip()
+    if not role_id:
+        return jsonify({"success": False, "message": "Role ID wajib diisi"}), 400
+
+    cnt_res = run_query(f"SELECT COUNT(*) as cnt FROM users WHERE role = '{role_id}';")
+    cnt = int(cnt_res[0]["cnt"]) if cnt_res else 0
+    if cnt > 0:
+        return jsonify({"success": False, "message": f"Role masih digunakan oleh {cnt} siswa. Hapus atau pindahkan siswa terlebih dahulu."}), 400
+
+    if not run_execute(f"DELETE FROM user_roles WHERE user_role_id = '{role_id}';"):
+        return jsonify({"success": False, "message": "Gagal menghapus role"}), 500
+    return jsonify({"success": True, "message": "Role berhasil dihapus"})
 
 @app.route("/api/role-summary")
 def api_role_summary():
@@ -1130,6 +1256,56 @@ HTML_LOGIN = """
     
     </div>
 
+
+    <!-- ================= MODAL ROLE / KELAS EDITOR ================= -->
+    <div class="modal fade" id="modalRoleEditor" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h6 class="modal-title mono fw-bold mb-0" id="role-modal-title">+ TAMBAH ROLE / KELAS BARU</h6>
+                        <div class="small text-muted mono">Otomatis membuat folder workspace di /opt/unetlab/labs/</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="role-edit-id" value="">
+                    <div class="mb-3">
+                        <label class="form-label-devops">Role Name (Nama Kelas) *</label>
+                        <input type="text" id="role-input-name" class="form-control form-control-devops mono" placeholder="Contoh: 11 TKJ 1" oninput="onRoleNameInput()">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label-devops">Role Workspace *</label>
+                        <input type="text" id="role-input-workspace" class="form-control form-control-devops mono" placeholder="/Lab Siswa/11 TKJ 1">
+                        <div class="form-text text-dim mono small">Direktori tempat siswa di role ini dikurung &amp; menyimpan lab .unl.</div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="form-label-devops">CPU Limit (%)</label>
+                            <input type="number" id="role-input-cpu" class="form-control form-control-devops mono" placeholder="Opsional">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label-devops">RAM Limit (%)</label>
+                            <input type="number" id="role-input-ram" class="form-control form-control-devops mono" placeholder="Opsional">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label-devops">HDD Limit (MB)</label>
+                            <input type="number" id="role-input-hdd" class="form-control form-control-devops mono" placeholder="Opsional">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label-devops">Role Note</label>
+                        <input type="text" id="role-input-note" class="form-control form-control-devops mono" placeholder="Catatan opsional...">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-dark-outline btn-sm mono" data-bs-dismiss="modal">BATAL</button>
+                    <button type="button" class="btn btn-cyan btn-sm mono" onclick="saveRoleFromModal()">💾 SIMPAN ROLE</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>
 """
@@ -1861,22 +2037,26 @@ HTML_DASHBOARD = """
                     <div class="devops-card h-100">
                         <div class="devops-card-header">
                             <div class="d-flex align-items-center gap-2">
-                                <span class="mono fw-bold text-light">DIREKTORI ROLE & WORKSPACE LAB</span>
+                                <span class="mono fw-bold text-light">DIREKTORI ROLE &amp; WORKSPACE LAB</span>
                             </div>
-                            <span class="badge bg-secondary mono">PNETLAB_DB</span>
+                            <button class="btn btn-cyan btn-sm mono" onclick="openRoleModal()">
+                                + TAMBAH ROLE
+                            </button>
                         </div>
                         <div class="p-0">
                             <div class="table-responsive">
                                 <table class="table devops-table">
                                     <thead>
                                         <tr>
-                                            <th>ID ROLE</th>
-                                            <th>NAMA KELAS</th>
-                                            <th>WORKSPACE TERKAIT</th>
+                                            <th>ID</th>
+                                            <th>NAMA ROLE</th>
+                                            <th>WORKSPACE</th>
+                                            <th>SISWA</th>
+                                            <th class="text-center">AKSI</th>
                                         </tr>
                                     </thead>
                                     <tbody id="roles-table-body">
-                                        <tr><td colspan="3" class="text-center py-4 text-muted">Memuat daftar role...</td></tr>
+                                        <tr><td colspan="5" class="text-center py-4 text-muted">Memuat daftar role...</td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -1981,7 +2161,10 @@ HTML_DASHBOARD = """
 
                             <!-- Role Selection -->
                             <div class="mb-3">
-                                <label class="form-label-devops">1. Target Kelas (Role)</label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label-devops mb-0">1. Target Kelas (Role)</label>
+                                    <button type="button" class="btn btn-dark-outline btn-sm py-0 px-2 mono" style="font-size: 0.72rem;" onclick="openRoleModal()">+ Role Baru</button>
+                                </div>
                                 <select id="bulk-role-select" class="form-select form-select-devops mono"></select>
                                 <div class="p-2 mt-2 rounded mono small" style="background: var(--surface-low); border: 1px solid var(--border-color);" id="bulk-workspace-hint">
                                     WORKSPACE TARGET: -
@@ -2451,8 +2634,23 @@ HTML_DASHBOARD = """
                     let rhtml = '';
                     currentRoles = data.roles;
                     data.roles.forEach(r => {
-                        rhtml += `<tr><td><span class="badge bg-secondary mono">${r.user_role_id}</span></td><td><strong class="text-light">${r.user_role_name}</strong></td><td><code class="code-tag">${r.user_role_workspace}</code></td></tr>`;
+                        const uCnt = r.user_count || 0;
+                        const safeRName = String(r.user_role_name || '').replace(/'/g, "\\'");
+                        rhtml += `<tr>
+                            <td><span class="badge bg-secondary mono">${r.user_role_id}</span></td>
+                            <td>
+                                <strong class="text-light">${r.user_role_name}</strong>
+                                ${r.user_role_note && r.user_role_note !== 'NULL' ? `<div class="text-dim mono" style="font-size:0.7rem;">${r.user_role_note}</div>` : ''}
+                            </td>
+                            <td><code class="code-tag">${r.user_role_workspace}</code></td>
+                            <td><span class="badge-pod">${uCnt}</span></td>
+                            <td class="text-center text-nowrap">
+                                <button class="btn btn-dark-outline btn-sm py-0 px-2 mono me-1" onclick="openRoleModal('${r.user_role_id}')" title="Edit Role">✏️</button>
+                                <button class="btn btn-outline-danger btn-sm py-0 px-2 mono" onclick="deleteRoleById('${r.user_role_id}', '${safeRName}')" title="Hapus Role">🗑️</button>
+                            </td>
+                        </tr>`;
                     });
+                    if (!rhtml) rhtml = '<tr><td colspan="5" class="text-center py-4 text-muted mono">Belum ada role terdaftar.</td></tr>';
                     document.getElementById('roles-table-body').innerHTML = rhtml;
 
                     // Running nodes
@@ -3456,6 +3654,115 @@ HTML_DASHBOARD = """
 
         
         
+
+        
+        let roleModalInstance = null;
+        let roleWorkspaceManuallyEdited = false;
+
+        function openRoleModal(roleId = null) {
+            if (!roleModalInstance) {
+                const el = document.getElementById('modalRoleEditor');
+                if (el) roleModalInstance = new bootstrap.Modal(el);
+            }
+            const titleEl = document.getElementById('role-modal-title');
+            const idEl = document.getElementById('role-edit-id');
+            const nameEl = document.getElementById('role-input-name');
+            const wsEl = document.getElementById('role-input-workspace');
+            const cpuEl = document.getElementById('role-input-cpu');
+            const ramEl = document.getElementById('role-input-ram');
+            const hddEl = document.getElementById('role-input-hdd');
+            const noteEl = document.getElementById('role-input-note');
+
+            wsEl.oninput = () => { roleWorkspaceManuallyEdited = true; };
+
+            if (roleId) {
+                const r = currentRoles.find(x => String(x.user_role_id) === String(roleId));
+                titleEl.innerText = `✏️ EDIT ROLE #${roleId}`;
+                idEl.value = roleId;
+                nameEl.value = r ? (r.user_role_name || '') : '';
+                wsEl.value = r ? (r.user_role_workspace || '') : '';
+                cpuEl.value = (r && r.user_role_cpu && r.user_role_cpu !== 'NULL') ? r.user_role_cpu : '';
+                ramEl.value = (r && r.user_role_ram && r.user_role_ram !== 'NULL') ? r.user_role_ram : '';
+                hddEl.value = (r && r.user_role_hdd && r.user_role_hdd !== 'NULL') ? r.user_role_hdd : '';
+                noteEl.value = (r && r.user_role_note && r.user_role_note !== 'NULL') ? r.user_role_note : '';
+                roleWorkspaceManuallyEdited = true;
+            } else {
+                titleEl.innerText = '+ TAMBAH ROLE / KELAS BARU';
+                idEl.value = '';
+                nameEl.value = '';
+                wsEl.value = '/Lab Siswa/';
+                cpuEl.value = '';
+                ramEl.value = '';
+                hddEl.value = '';
+                noteEl.value = '';
+                roleWorkspaceManuallyEdited = false;
+            }
+            if (roleModalInstance) roleModalInstance.show();
+        }
+
+        function onRoleNameInput() {
+            if (roleWorkspaceManuallyEdited) return;
+            const nameVal = document.getElementById('role-input-name').value.trim();
+            document.getElementById('role-input-workspace').value = nameVal ? `/Lab Siswa/${nameVal}` : '/Lab Siswa/';
+        }
+
+        async function saveRoleFromModal() {
+            const roleId = document.getElementById('role-edit-id').value.trim();
+            const payload = {
+                role_id: roleId,
+                role_name: document.getElementById('role-input-name').value.trim(),
+                workspace: document.getElementById('role-input-workspace').value.trim(),
+                cpu_limit: document.getElementById('role-input-cpu').value.trim(),
+                ram_limit: document.getElementById('role-input-ram').value.trim(),
+                hdd_limit: document.getElementById('role-input-hdd').value.trim(),
+                note: document.getElementById('role-input-note').value.trim()
+            };
+            if (!payload.role_name) {
+                alert("Role Name wajib diisi!");
+                return;
+            }
+
+            const endpoint = roleId ? '/api/roles/update' : '/api/roles/create';
+            try {
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.success) {
+                    if (roleModalInstance) roleModalInstance.hide();
+                    await loadOverview();
+                    await loadRolesDropdown();
+                    onBatchRoleSelectChange();
+                } else {
+                    alert("Gagal: " + data.message);
+                }
+            } catch (err) {
+                alert("Error: " + err.message);
+            }
+        }
+
+        async function deleteRoleById(roleId, roleName) {
+            if (!confirm(`Hapus Role "${roleName}" (ID ${roleId})?`)) return;
+            try {
+                const res = await fetch('/api/roles/delete', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({role_id: roleId})
+                });
+                const data = await res.json();
+                if (data.success) {
+                    await loadOverview();
+                    await loadRolesDropdown();
+                    onBatchRoleSelectChange();
+                } else {
+                    alert("Gagal menghapus role: " + data.message);
+                }
+            } catch (err) {
+                alert("Error: " + err.message);
+            }
+        }
 
         window.onload = init;
     </script>
