@@ -1254,59 +1254,7 @@ HTML_LOGIN = """
     </div>
 
     
-    </div>
-
-
-    <!-- ================= MODAL ROLE / KELAS EDITOR ================= -->
-    <div class="modal fade" id="modalRoleEditor" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <div>
-                        <h6 class="modal-title mono fw-bold mb-0" id="role-modal-title">+ TAMBAH ROLE / KELAS BARU</h6>
-                        <div class="small text-muted mono">Otomatis membuat folder workspace di /opt/unetlab/labs/</div>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" id="role-edit-id" value="">
-                    <div class="mb-3">
-                        <label class="form-label-devops">Role Name (Nama Kelas) *</label>
-                        <input type="text" id="role-input-name" class="form-control form-control-devops mono" placeholder="Contoh: 11 TKJ 1" oninput="onRoleNameInput()">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label-devops">Role Workspace *</label>
-                        <input type="text" id="role-input-workspace" class="form-control form-control-devops mono" placeholder="/Lab Siswa/11 TKJ 1">
-                        <div class="form-text text-dim mono small">Direktori tempat siswa di role ini dikurung &amp; menyimpan lab .unl.</div>
-                    </div>
-                    <div class="row g-2 mb-3">
-                        <div class="col-4">
-                            <label class="form-label-devops">CPU Limit (%)</label>
-                            <input type="number" id="role-input-cpu" class="form-control form-control-devops mono" placeholder="Opsional">
-                        </div>
-                        <div class="col-4">
-                            <label class="form-label-devops">RAM Limit (%)</label>
-                            <input type="number" id="role-input-ram" class="form-control form-control-devops mono" placeholder="Opsional">
-                        </div>
-                        <div class="col-4">
-                            <label class="form-label-devops">HDD Limit (MB)</label>
-                            <input type="number" id="role-input-hdd" class="form-control form-control-devops mono" placeholder="Opsional">
-                        </div>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label-devops">Role Note</label>
-                        <input type="text" id="role-input-note" class="form-control form-control-devops mono" placeholder="Catatan opsional...">
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-dark-outline btn-sm mono" data-bs-dismiss="modal">BATAL</button>
-                    <button type="button" class="btn btn-cyan btn-sm mono" onclick="saveRoleFromModal()">💾 SIMPAN ROLE</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-</body>
+    </div></body>
 </html>
 """
 
@@ -3769,6 +3717,59 @@ HTML_DASHBOARD = """
 
     
     </div>
+
+
+
+
+    <!-- ================= MODAL ROLE / KELAS EDITOR ================= -->
+    <div class="modal fade" id="modalRoleEditor" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h6 class="modal-title mono fw-bold mb-0" id="role-modal-title">+ TAMBAH ROLE / KELAS BARU</h6>
+                        <div class="small text-muted mono">Otomatis membuat folder workspace di /opt/unetlab/labs/</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="role-edit-id" value="">
+                    <div class="mb-3">
+                        <label class="form-label-devops">Role Name (Nama Kelas) *</label>
+                        <input type="text" id="role-input-name" class="form-control form-control-devops mono" placeholder="Contoh: 11 TKJ 1" oninput="onRoleNameInput()">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label-devops">Role Workspace *</label>
+                        <input type="text" id="role-input-workspace" class="form-control form-control-devops mono" placeholder="/Lab Siswa/11 TKJ 1">
+                        <div class="form-text text-dim mono small">Direktori tempat siswa di role ini dikurung &amp; menyimpan lab .unl.</div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="form-label-devops">CPU Limit (%)</label>
+                            <input type="number" id="role-input-cpu" class="form-control form-control-devops mono" placeholder="Opsional">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label-devops">RAM Limit (%)</label>
+                            <input type="number" id="role-input-ram" class="form-control form-control-devops mono" placeholder="Opsional">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label-devops">HDD Limit (MB)</label>
+                            <input type="number" id="role-input-hdd" class="form-control form-control-devops mono" placeholder="Opsional">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label-devops">Role Note</label>
+                        <input type="text" id="role-input-note" class="form-control form-control-devops mono" placeholder="Catatan opsional...">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-dark-outline btn-sm mono" data-bs-dismiss="modal">BATAL</button>
+                    <button type="button" class="btn btn-cyan btn-sm mono" onclick="saveRoleFromModal()">💾 SIMPAN ROLE</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 
 </body>
 </html>
