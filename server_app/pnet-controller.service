@@ -1,0 +1,17 @@
+[Unit]
+Description=PNETLab Web Controller Panel (Port 14725)
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/pnet-controller
+ExecStart=/usr/bin/python3 /opt/pnet-controller/app.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+
