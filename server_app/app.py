@@ -760,6 +760,77 @@ def api_users_delete_bulk():
         "deleted_files": deleted_files
     })
 
+@app.route("/api/users/force-logout", methods=["POST"])
+def api_users_force_logout():
+    """Force logout khusus akun siswa (role != '0' dan username tepat 10 digit angka)."""
+    data = request.json or {}
+    pod_ids = data.get("pod_ids", [])
+    all_online = bool(data.get("all_online_students", False))
+    role_id = str(data.get("role_id", "")).strip()
+
+    targets = []
+    skipped = []
+
+    if all_online:
+        role_sql = f"AND role = '{role_id}'" if role_id else ""
+        targets = run_query(f"""
+            SELECT pod, username, name, role
+            FROM users
+            WHERE role != '0'
+              AND username REGEXP '^[0-9]{{10}}$'
+              AND session IS NOT NULL
+              AND session > UNIX_TIMESTAMP()
+              AND cookie IS NOT NULL
+              AND cookie != ''
+              {role_sql};
+        """)
+    elif pod_ids:
+        safe_pods = [str(int(p)) for p in pod_ids if str(p).isdigit()]
+        if not safe_pods:
+            return jsonify({"success": False, "message": "Pod ID tidak valid"}), 400
+        in_clause = ",".join(safe_pods)
+        rows = run_query(f"SELECT pod, username, name, role FROM users WHERE pod IN ({in_clause});")
+        for r in rows:
+            uname = str(r.get("username") or "").strip()
+            if str(r.get("role")) == "0" or not re.fullmatch(r"\d{10}", uname):
+                skipped.append({
+                    "pod": r.get("pod"),
+                    "username": uname,
+                    "reason": "Hanya siswa dengan username 10 angka yang dapat di-force logout"
+                })
+            else:
+                targets.append(r)
+    else:
+        return jsonify({"success": False, "message": "Pilih minimal 1 siswa untuk force logout"}), 400
+
+    logged_out = []
+    for t in targets:
+        pod = t["pod"]
+        uname = str(t.get("username") or "").strip()
+        if str(t.get("role")) == "0" or not re.fullmatch(r"\d{10}", uname):
+            continue
+        ok = run_execute(
+            f"UPDATE users SET cookie = NULL, session = NULL "
+            f"WHERE pod = '{pod}' AND role != '0' AND username REGEXP '^[0-9]{{10}}$';"
+        )
+        if ok:
+            logged_out.append({"pod": pod, "username": uname, "name": t.get("name")})
+
+    if not logged_out and skipped:
+        return jsonify({
+            "success": False,
+            "message": skipped[0]["reason"],
+            "logged_out_count": 0,
+            "skipped": skipped
+        }), 400
+
+    return jsonify({
+        "success": True,
+        "logged_out_count": len(logged_out),
+        "logged_out": logged_out,
+        "skipped": skipped
+    })
+
 @app.route("/api/labs/by-role")
 def api_labs_by_role():
     role_id = request.args.get("role_id", "2")
@@ -2406,8 +2477,11 @@ HTML_DASHBOARD = """
                         <span class="mono fw-bold text-light fs-6">USER YANG SEDANG AKTIF (LOGIN SEKARANG)</span>
                         <div class="small text-muted">Pengguna dengan sesi login web PNETLab yang masih aktif (belum logout &amp; belum kedaluwarsa).</div>
                     </div>
-                    <div class="d-flex align-items-center gap-2">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
                         <span class="status-pill mono" id="active-logged-users-badge">0 USER ONLINE</span>
+                        <button class="btn btn-rose btn-sm mono" id="btn-force-logout-all" onclick="forceLogoutAllOnlineStudents()" title="Paksa logout semua siswa (username 10 angka) yang sedang login">
+                            🔒 FORCE LOGOUT SISWA AKTIF
+                        </button>
                         <button class="btn btn-dark-outline btn-sm mono" onclick="loadLabSessions()">⟳</button>
                     </div>
                 </div>
@@ -2424,10 +2498,11 @@ HTML_DASHBOARD = """
                                     <th>WAKTU LOGIN</th>
                                     <th>SESI BERAKHIR</th>
                                     <th>LAB TERBUKA</th>
+                                    <th class="text-center">AKSI</th>
                                 </tr>
                             </thead>
                             <tbody id="active-logged-users-body">
-                                <tr><td colspan="8" class="text-center py-3 text-muted mono">Memuat user yang sedang login...</td></tr>
+                                <tr><td colspan="9" class="text-center py-3 text-muted mono">Memuat user yang sedang login...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -2703,8 +2778,10 @@ HTML_DASHBOARD = """
                 const roleName = (u.user_role_name && u.user_role_name !== 'NULL') ? u.user_role_name : `Role ${u.role}`;
                 const ipAddr = (u.ip && u.ip !== 'NULL') ? u.ip : '-';
                 const isOnline = String(u.is_online) === '1';
+                const isTenDigitStudent = String(u.role) !== '0' && /^\d{10}$/.test(String(u.username || '').trim());
+                const safeTodayName = uName.replace(/'/g, "\\'");
                 const statusBadge = isOnline
-                    ? '<span class="status-pill mono">● SEDANG AKTIF</span>'
+                    ? `<div class="d-flex align-items-center gap-2 flex-wrap"><span class="status-pill mono">● SEDANG AKTIF</span>${isTenDigitStudent ? `<button class="btn btn-outline-danger btn-sm py-0 px-2 mono" style="font-size:0.68rem;" onclick="forceLogoutStudent('${u.pod}', '${u.username}', '${safeTodayName}')" title="Paksa logout siswa ini">🔒 Force Logout</button>` : ''}</div>`
                     : '<span class="badge bg-secondary mono">○ SUDAH LOGIN</span>';
                 const labCell = u.lab_filename
                     ? `<code class="code-tag">${u.lab_filename}</code>`
@@ -3448,10 +3525,13 @@ HTML_DASHBOARD = """
         function renderActiveLoggedUsers(users) {
             const tbody = document.getElementById('active-logged-users-body');
             const badge = document.getElementById('active-logged-users-badge');
+            const btnAll = document.getElementById('btn-force-logout-all');
             if (badge) badge.innerText = `${users.length} USER ONLINE`;
+            const onlineStudents = (users || []).filter(u => String(u.role) !== '0' && /^\d{10}$/.test(String(u.username || '').trim()));
+            if (btnAll) btnAll.disabled = (onlineStudents.length === 0);
             if (!tbody) return;
             if (!users || users.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" class="text-center py-3 text-muted mono">Tidak ada user yang sedang login aktif saat ini.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center py-3 text-muted mono">Tidak ada user yang sedang login aktif saat ini.</td></tr>';
                 return;
             }
             let html = '';
@@ -3460,6 +3540,11 @@ HTML_DASHBOARD = """
                 const roleName = (u.user_role_name && u.user_role_name !== 'NULL') ? u.user_role_name : `Role ${u.role}`;
                 const ipAddr = (u.ip && u.ip !== 'NULL') ? u.ip : '-';
                 const labCell = u.lab_filename ? `<code class="code-tag">${u.lab_filename}</code>` : '<span class="text-dim mono small">-</span>';
+                const isTenDigitStudent = String(u.role) !== '0' && /^\d{10}$/.test(String(u.username || '').trim());
+                const safeUName = uName.replace(/'/g, "\\'");
+                const aksiCell = isTenDigitStudent
+                    ? `<button class="btn btn-outline-danger btn-sm py-0 px-2 mono" onclick="forceLogoutStudent('${u.pod}', '${u.username}', '${safeUName}')" title="Paksa logout siswa ini">🔒 Force Logout</button>`
+                    : `<span class="text-dim mono small" title="Hanya akun siswa 10 digit yang dapat di-force logout">🔒 Dilindungi</span>`;
                 html += `
                 <tr>
                     <td><span class="badge-pod">Pod ${u.pod}</span></td>
@@ -3470,9 +3555,62 @@ HTML_DASHBOARD = """
                     <td><span class="mono text-success">${u.login_time_str || '-'}</span></td>
                     <td><span class="mono text-muted small">${u.session_exp_str || '-'}</span></td>
                     <td>${labCell}</td>
+                    <td class="text-center text-nowrap">${aksiCell}</td>
                 </tr>`;
             });
             tbody.innerHTML = html;
+        }
+
+        async function forceLogoutStudent(podId, username, name) {
+            if (!/^\d{10}$/.test(String(username || '').trim())) {
+                alert("Hanya akun siswa dengan username 10 angka (NISN) yang dapat di-force logout.");
+                return;
+            }
+            if (!confirm(`Paksa logout (Force Logout) siswa ${name} (${username} / Pod ${podId}) dari PNETLab?\n\nSesi login web siswa tersebut akan langsung diakhiri.`)) {
+                return;
+            }
+            try {
+                const res = await fetch('/api/users/force-logout', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({pod_ids: [podId]})
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert(`Siswa ${name} (${username}) berhasil di-force logout.`);
+                    loadLabSessions();
+                    loadOverview();
+                } else {
+                    alert("Gagal force logout: " + data.message);
+                }
+            } catch (e) {
+                alert("Error: " + e.message);
+            }
+        }
+
+        async function forceLogoutAllOnlineStudents() {
+            const roleEl = document.getElementById('filter-session-role');
+            const roleId = roleEl ? roleEl.value : '';
+            if (!confirm("Paksa logout SEMUA siswa (username 10 angka) yang sedang login aktif saat ini?\n\nAkun admin & non-siswa tetap aman dan tidak akan ter-logout.")) {
+                return;
+            }
+            try {
+                const res = await fetch('/api/users/force-logout', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({all_online_students: true, role_id: roleId})
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert(`Berhasil melakukan force logout pada ${data.logged_out_count} siswa.`);
+                    loadLabSessions();
+                    loadOverview();
+                } else {
+                    alert("Gagal: " + data.message);
+                }
+            } catch (e) {
+                alert("Error: " + e.message);
+            }
         }
 
         function renderSessionRows(sessions) {
@@ -3492,8 +3630,10 @@ HTML_DASHBOARD = """
                 const nodesInfo = `<span class="mono fw-bold ${s.running_nodes > 0 ? 'text-success' : 'text-muted'}">${s.running_nodes} / ${s.total_nodes} node</span>`;
                 const ipText = (s.ip && s.ip !== 'NULL') ? s.ip : '';
                 const lastOn = (s.last_online_str && s.last_online_str !== 'NULL') ? s.last_online_str : '';
+                const isTenDigit = String(s.role) !== '0' && /^\d{10}$/.test(String(s.username || '').trim());
+                const safeSName = sName.replace(/'/g, "\\'");
                 const loginBadge = s.is_user_online
-                    ? `<div><span class="status-pill mono" style="font-size:0.65rem;">● ONLINE</span>${ipText ? `<div class="text-dim mono" style="font-size:0.68rem;">${ipText}</div>` : ''}</div>`
+                    ? `<div><span class="status-pill mono" style="font-size:0.65rem;">● ONLINE</span>${ipText ? `<div class="text-dim mono" style="font-size:0.68rem;">${ipText}</div>` : ''}${isTenDigit ? `<button class="btn btn-outline-danger btn-sm py-0 px-1 mt-1 mono" style="font-size:0.64rem;" onclick="forceLogoutStudent('${s.lab_session_pod}', '${s.username}', '${safeSName}')">🔒 Force Logout</button>` : ''}</div>`
                     : `<div><span class="badge bg-secondary mono" style="font-size:0.65rem;">○ OFFLINE</span>${lastOn ? `<div class="text-dim mono" style="font-size:0.68rem;">${lastOn}</div>` : ''}</div>`;
 
                 rows += `
