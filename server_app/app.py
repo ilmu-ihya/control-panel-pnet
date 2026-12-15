@@ -2825,13 +2825,17 @@ HTML_DASHBOARD = """
                 if (data.success) {
                     currentRoles = data.roles;
                     let opts = '';
-                    data.roles.forEach(r => {
-                        opts += `<option value="${r.user_role_id}" data-ws="${r.user_role_workspace}">${r.user_role_name} (${r.user_role_workspace})</option>`;
-                    });
+                    if (data.roles.length === 0) {
+                        opts = '<option value="">-- Belum ada Role/Kelas (Buat di Manajemen Role) --</option>';
+                    } else {
+                        data.roles.forEach(r => {
+                            opts += `<option value="${r.user_role_id}" data-ws="${r.user_role_workspace}">${r.user_role_name} (${r.user_role_workspace})</option>`;
+                        });
+                    }
                     document.getElementById('bulk-role-select').innerHTML = opts;
                     document.getElementById('perm-role-select').innerHTML = opts;
-                    document.getElementById('filter-user-role').innerHTML = '<option value="">SEMUA ROLE</option>' + opts;
-                    document.getElementById('filter-session-role').innerHTML = '<option value="">SEMUA ROLE</option>' + opts;
+                    document.getElementById('filter-user-role').innerHTML = '<option value="">SEMUA ROLE</option>' + (data.roles.length ? opts : '');
+                    document.getElementById('filter-session-role').innerHTML = '<option value="">SEMUA ROLE</option>' + (data.roles.length ? opts : '');
                     document.getElementById('batch-role-select').innerHTML = opts;
                     
                     const tkj = data.roles.find(r => r.user_role_name.includes("11 TKJ 2"));
@@ -2855,7 +2859,12 @@ HTML_DASHBOARD = """
         document.getElementById('bulk-role-select').addEventListener('change', updateBulkWorkspaceHint);
 
         async function onBatchRoleSelectChange() {
-            const roleId = document.getElementById('batch-role-select').value || '2';
+            const roleId = document.getElementById('batch-role-select').value;
+            if (!roleId) {
+                document.getElementById('batch-workspace-badge').innerHTML = `WORKSPACE TARGET: <strong>-</strong>`;
+                document.getElementById('batch-student-count-hint').innerText = `Belum ada Role/Kelas. Silakan buat Role terlebih dahulu di tab Manajemen Role.`;
+                return;
+            }
             try {
                 const res = await fetch(`/api/role-summary?role_id=${roleId}`);
                 const data = await res.json();
@@ -3084,6 +3093,10 @@ HTML_DASHBOARD = """
             const uniformPwd = document.getElementById('bulk-uniform-pwd').value;
             const rawInput = document.getElementById('bulk-nisn-input').value.trim();
 
+            if (!roleId) {
+                alert("Harap pilih Role/Kelas terlebih dahulu (atau buat baru di tab Manajemen Role).");
+                return;
+            }
             if (!rawInput) {
                 alert("Harap masukkan daftar NISN siswa terlebih dahulu.");
                 return;
@@ -3117,18 +3130,23 @@ HTML_DASHBOARD = """
                 if (result.success) {
                     let html = `
                     <div class="alert py-2 mb-3 mono" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #14532D;">
-                        <strong>PROVISIONING SELESAI:</strong> ${result.created_count} akun dibuat. (${result.skipped_count} dilewati/sudah ada).
+                        <strong>PROVISIONING SELESAI:</strong> ${result.created_count} akun dibuat. (${result.skipped_count} dilewati).
                     </div>
                     <div class="table-responsive rounded border border-secondary border-opacity-25" style="max-height: 320px; overflow-y: auto;">
                         <table class="table devops-table table-sm">
-                            <thead><tr><th>NISN / USERNAME</th><th>POD</th><th>KATA SANDI AWAL</th></tr></thead>
+                            <thead><tr><th>NISN / USERNAME</th><th>POD</th><th>KATA SANDI AWAL / STATUS</th></tr></thead>
                             <tbody>
                     `;
                     result.created.forEach(c => {
                         html += `<tr><td><strong class="text-light mono">${c.username}</strong></td><td><span class="badge-pod">Pod ${c.pod}</span></td><td><code class="code-tag">${c.password}</code></td></tr>`;
                     });
-                    if (result.created.length === 0) {
-                        html += `<tr><td colspan="3" class="text-center text-muted mono py-3">Semua NISN yang dimasukkan sudah terdaftar sebelumnya.</td></tr>`;
+                    if (result.skipped && result.skipped.length > 0) {
+                        result.skipped.forEach(s => {
+                            html += `<tr><td><strong class="text-warning mono">${s.username}</strong></td><td><span class="badge bg-secondary mono">SKIP</span></td><td class="text-warning small mono">${s.reason || 'Dilewati'}</td></tr>`;
+                        });
+                    }
+                    if (result.created.length === 0 && (!result.skipped || result.skipped.length === 0)) {
+                        html += `<tr><td colspan="3" class="text-center text-muted mono py-3">Tidak ada akun yang diproses.</td></tr>`;
                     }
                     html += `</tbody></table></div>`;
                     container.innerHTML = html;
@@ -3146,8 +3164,13 @@ HTML_DASHBOARD = """
         }
 
         async function loadRoleLabs() {
-            const roleId = document.getElementById('perm-role-select').value || '2';
+            const roleId = document.getElementById('perm-role-select').value;
             const tbody = document.getElementById('lab-perms-body');
+            if (!roleId) {
+                document.getElementById('clone-student-select').innerHTML = '<option value="">-- Buat Role/Kelas terlebih dahulu --</option>';
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted mono">Belum ada Role/Kelas. Silakan buat Role terlebih dahulu di tab Manajemen Role.</td></tr>';
+                return;
+            }
             tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted mono"><div class="spinner-border spinner-border-sm me-2"></div>Memindai direktori lab...</td></tr>';
 
             try {
@@ -3256,7 +3279,11 @@ HTML_DASHBOARD = """
                 return;
             }
 
-            const roleId = document.getElementById('perm-role-select').value || '2';
+            const roleId = document.getElementById('perm-role-select').value;
+            if (!roleId) {
+                alert("Harap pilih atau buat Role/Kelas terlebih dahulu.");
+                return;
+            }
             const role = currentRoles.find(r => r.user_role_id == roleId);
             const targetFolder = (role && role.user_role_workspace) ? (role.user_role_workspace.startsWith('/') ? role.user_role_workspace.substring(1) : role.user_role_workspace) : 'Lab Siswa/11 TKJ 2';
 
