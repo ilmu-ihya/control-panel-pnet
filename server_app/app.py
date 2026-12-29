@@ -1023,6 +1023,156 @@ def api_clone_batch_for_class():
         "skipped": skipped
     })
 
+# ----------------- PNETLAB HEALTH & QUIRK DOCTOR -----------------
+
+IOL_TEMPLATES_DIR = "/opt/unetlab/html/templates/intel"
+IOL_BACKUP_DIR = "/opt/unetlab/html/templates/backup_templates/unused_iol"
+DUPLICATE_IOL_FILES = ["l2_iol.yml", "l3_iol.yml", "i86bi_linux.yml"]
+
+def scan_pnetlab_health():
+    """Memindai kondisi & quirk umum PNETLab secara read-only."""
+    issues = []
+
+    # 1. Cek duplicate/non-empty firstmac di file .unl siswa
+    siswa_dir = os.path.join(LABS_DIR, "Lab Siswa")
+    unl_files = glob.glob(os.path.join(siswa_dir, "**", "*.unl"), recursive=True) if os.path.exists(siswa_dir) else []
+    dirty_mac_files = []
+    for fp in unl_files:
+        try:
+            tree = ET.parse(fp)
+            for node in tree.getroot().findall(".//node"):
+                if node.attrib.get("firstmac"):
+                    dirty_mac_files.append(os.path.basename(fp))
+                    break
+        except Exception:
+            pass
+
+    issues.append({
+        "id": "duplicate_mac",
+        "title": "MAC Address Kembar (firstmac) di Lab Siswa",
+        "description": "Mencegah IP DHCP kembar atau koneksi router siswa tertukar/kebalik saat dijalankan bersamaan.",
+        "ok": len(dirty_mac_files) == 0,
+        "count": len(dirty_mac_files),
+        "detail": f"{len(dirty_mac_files)} file .unl masih memiliki firstmac statis" if dirty_mac_files else f"Semua {len(unl_files)} file .unl bersih (MAC acak unik)",
+        "fix_action": "fix_duplicate_mac"
+    })
+
+    # 2. Cek template IOL duplikat / INVALID di Add Node
+    dup_iol_found = []
+    if os.path.exists(os.path.join(IOL_TEMPLATES_DIR, "iol.yml")):
+        for fname in DUPLICATE_IOL_FILES:
+            if os.path.exists(os.path.join(IOL_TEMPLATES_DIR, fname)):
+                dup_iol_found.append(fname)
+
+    issues.append({
+        "id": "invalid_iol_templates",
+        "title": "Template IOL Duplikat / INVALID di Add Node",
+        "description": "Menyembunyikan template IOL usang (Cisco IOL Router, Switch L3, z_i86bi_linux) agar hanya Cisco IOL valid yang tampil.",
+        "ok": len(dup_iol_found) == 0,
+        "count": len(dup_iol_found),
+        "detail": f"Ditemukan: {', '.join(dup_iol_found)}" if dup_iol_found else "Daftar template IOL sudah bersih",
+        "fix_action": "fix_iol_templates"
+    })
+
+    # 3. Cek bug double workspace (user_workspace != NULL)
+    bad_ws_users = run_query(
+        "SELECT pod, username FROM users WHERE role != '0' AND user_workspace IS NOT NULL AND user_workspace != '';"
+    )
+    issues.append({
+        "id": "double_workspace",
+        "title": "Proteksi Double Workspace (user_workspace = NULL)",
+        "description": "Mencegah error 'You do not have permission to access folder' akibat penggabungan path ganda.",
+        "ok": len(bad_ws_users) == 0,
+        "count": len(bad_ws_users),
+        "detail": f"{len(bad_ws_users)} akun siswa memiliki user_workspace tidak NULL" if bad_ws_users else "Seluruh akun siswa aman (user_workspace = NULL)",
+        "fix_action": "fix_user_workspace"
+    })
+
+    # 4. Cek status cpulimit.service
+    cpulimit_res = subprocess.run(["systemctl", "is-active", "cpulimit.service"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    cpulimit_active = (cpulimit_res.stdout.strip() == "active")
+
+    return {
+        "issues": issues,
+        "problem_count": sum(1 for i in issues if not i["ok"]),
+        "cpulimit_active": cpulimit_active
+    }
+
+@app.route("/api/system/health")
+def api_system_health():
+    try:
+        health = scan_pnetlab_health()
+        return jsonify({"success": True, **health})
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
+
+@app.route("/api/system/fix", methods=["POST"])
+def api_system_fix():
+    data = request.json or {}
+    action = data.get("action", "")
+    fixed_msgs = []
+
+    if action in ("fix_duplicate_mac", "fix_all"):
+        siswa_dir = os.path.join(LABS_DIR, "Lab Siswa")
+        unl_files = glob.glob(os.path.join(siswa_dir, "**", "*.unl"), recursive=True) if os.path.exists(siswa_dir) else []
+        changed_files = 0
+        for fp in unl_files:
+            try:
+                tree = ET.parse(fp)
+                root = tree.getroot()
+                changed = False
+                for node in root.findall(".//node"):
+                    if node.attrib.get("firstmac"):
+                        node.attrib["firstmac"] = ""
+                        changed = True
+                    if "uuid" in node.attrib:
+                        node.attrib["uuid"] = str(uuid.uuid4())
+                        changed = True
+                if changed:
+                    tree.write(fp, encoding="UTF-8", xml_declaration=True)
+                    os.chmod(fp, 0o644)
+                    subprocess.run(["chown", "www-data:www-data", fp], check=False)
+                    changed_files += 1
+            except Exception:
+                pass
+        fixed_msgs.append(f"MAC kembar dibersihkan pada {changed_files} file .unl")
+
+    if action in ("fix_iol_templates", "fix_all"):
+        moved = 0
+        if os.path.exists(os.path.join(IOL_TEMPLATES_DIR, "iol.yml")):
+            os.makedirs(IOL_BACKUP_DIR, exist_ok=True)
+            for fname in DUPLICATE_IOL_FILES:
+                src = os.path.join(IOL_TEMPLATES_DIR, fname)
+                dst = os.path.join(IOL_BACKUP_DIR, fname)
+                if os.path.exists(src):
+                    os.replace(src, dst)
+                    moved += 1
+        fixed_msgs.append(f"{moved} template IOL duplikat dipindahkan ke backup")
+
+    if action in ("fix_user_workspace", "fix_all"):
+        run_execute("""
+            UPDATE users u
+            LEFT JOIN user_roles ur ON ur.user_role_id = u.role
+            SET u.user_workspace = NULL,
+                u.folder = COALESCE(NULLIF(ur.user_role_workspace, ''), u.folder)
+            WHERE u.role != '0'
+              AND u.user_workspace IS NOT NULL
+              AND u.user_workspace != '';
+        """)
+        fixed_msgs.append("user_workspace siswa dinormalkan ke NULL")
+
+    if action == "toggle_cpulimit":
+        st = subprocess.run(["systemctl", "is-active", "cpulimit.service"], stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
+        cmd = "stop" if st == "active" else "start"
+        subprocess.run(["systemctl", cmd, "cpulimit.service"], check=False)
+        fixed_msgs.append(f"cpulimit.service di-{cmd}")
+
+    if not fixed_msgs:
+        return jsonify({"success": False, "message": f"Aksi tidak dikenal: {action}"}), 400
+
+    health = scan_pnetlab_health()
+    return jsonify({"success": True, "message": "; ".join(fixed_msgs), **health})
+
 # ----------------- LAB SESSIONS CONTROLLER -----------------
 
 SESSION_MANAGER_PHP_PATH = "/opt/pnet-controller/session_manager.php"
@@ -2192,6 +2342,40 @@ HTML_DASHBOARD = """
                 </div>
             </div>
 
+            <!-- PNETLAB HEALTH & QUIRK DOCTOR -->
+            <div class="devops-card mt-4">
+                <div class="devops-card-header">
+                    <div>
+                        <span class="mono fw-bold text-light">DIAGNOSTIK &amp; PERBAIKAN OTOMATIS (PNETLAB QUIRK DOCTOR)</span>
+                        <div class="small text-muted">Deteksi otomatis bug umum PNETLab (MAC kembar, template IOL INVALID, dan double workspace) serta perbaikan 1-klik.</div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="badge bg-secondary mono" id="health-cpulimit-badge">cpulimit: -</span>
+                        <button class="btn btn-dark-outline btn-sm mono" id="btn-toggle-cpulimit" onclick="runSystemFix('toggle_cpulimit')" title="Matikan/nyalakan pembatas CPU (cpulimit) saat praktikum/booting">⚙ Toggle cpulimit</button>
+                        <span class="status-pill mono" id="health-summary-badge">MEMINDAI...</span>
+                        <button class="btn btn-amber btn-sm mono" id="btn-fix-all-health" onclick="runSystemFix('fix_all')" style="display:none;">⚡ PERBAIKI SEMUA</button>
+                        <button class="btn btn-dark-outline btn-sm mono" onclick="loadSystemHealth()">⟳</button>
+                    </div>
+                </div>
+                <div class="p-0">
+                    <div class="table-responsive">
+                        <table class="table devops-table">
+                            <thead>
+                                <tr>
+                                    <th>PEMERIKSAAN</th>
+                                    <th>DETAIL TEMUAN</th>
+                                    <th>STATUS</th>
+                                    <th class="text-center">AKSI</th>
+                                </tr>
+                            </thead>
+                            <tbody id="system-health-body">
+                                <tr><td colspan="4" class="text-center py-3 text-muted mono">Memindai kesehatan sistem PNETLab...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
         </div>
 
         <!-- ================= TAB 2: BATCH PROVISIONING ================= -->
@@ -2662,6 +2846,7 @@ HTML_DASHBOARD = """
 
         async function init() {
             await loadOverview();
+            loadSystemHealth();
             await loadRolesDropdown();
             await loadTemplatesDropdown();
             await loadRoleLabs();
@@ -3969,6 +4154,86 @@ HTML_DASHBOARD = """
                 }
             } catch (err) {
                 alert("Error: " + err.message);
+            }
+        }
+
+        
+        async function loadSystemHealth() {
+            try {
+                const res = await fetch('/api/system/health');
+                const data = await res.json();
+                if (data.success) {
+                    renderSystemHealth(data);
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function renderSystemHealth(data) {
+            const tbody = document.getElementById('system-health-body');
+            const badge = document.getElementById('health-summary-badge');
+            const btnAll = document.getElementById('btn-fix-all-health');
+            const cpuBadge = document.getElementById('health-cpulimit-badge');
+
+            if (cpuBadge) {
+                cpuBadge.innerText = data.cpulimit_active ? 'cpulimit: AKTIF' : 'cpulimit: NONAKTIF';
+            }
+            if (badge) {
+                if (data.problem_count === 0) {
+                    badge.className = 'status-pill mono';
+                    badge.innerText = '● SEMUA SEHAT';
+                } else {
+                    badge.className = 'badge bg-warning mono';
+                    badge.innerText = `⚠ ${data.problem_count} PERLU PERBAIKAN`;
+                }
+            }
+            if (btnAll) {
+                btnAll.style.display = (data.problem_count > 0) ? 'inline-block' : 'none';
+            }
+            if (!tbody) return;
+
+            let html = '';
+            (data.issues || []).forEach(it => {
+                const stBadge = it.ok
+                    ? '<span class="status-pill mono">● SEHAT</span>'
+                    : `<span class="badge bg-danger mono">⚠ ${it.count} MASALAH</span>`;
+                const actBtn = it.ok
+                    ? '<span class="text-dim mono small">✓ Aman</span>'
+                    : `<button class="btn btn-amber btn-sm py-0 px-2 mono" onclick="runSystemFix('${it.fix_action}')">🔧 Perbaiki</button>`;
+                html += `
+                <tr>
+                    <td>
+                        <strong class="text-light">${it.title}</strong>
+                        <div class="text-dim small">${it.description}</div>
+                    </td>
+                    <td><span class="mono small">${it.detail}</span></td>
+                    <td>${stBadge}</td>
+                    <td class="text-center text-nowrap">${actBtn}</td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+        }
+
+        async function runSystemFix(action) {
+            if (action === 'toggle_cpulimit') {
+                if (!confirm(`Ubah status cpulimit.service di server PNETLab?\\n\\nMenonaktifkan cpulimit mempercepat booting CSR/MikroTik, namun CPU node tidak dibatasi.`)) return;
+            }
+            try {
+                const res = await fetch('/api/system/fix', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({action})
+                });
+                const data = await res.json();
+                if (data.success) {
+                    renderSystemHealth(data);
+                    alert('Selesai: ' + data.message);
+                } else {
+                    alert('Gagal: ' + data.message);
+                }
+            } catch (e) {
+                alert('Error: ' + e.message);
             }
         }
 
