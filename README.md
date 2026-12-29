@@ -153,6 +153,29 @@ Script `install.sh` otomatis melakukan semua langkah ini:
 
 ---
 
+### 🔄 Cara Update dari GitHub di Server / PC Lain
+
+Jika sudah pernah melakukan `git clone` sebelumnya dan ingin mengambil pembaruan terbaru:
+
+1. **Tarik update terbaru dari GitHub**:
+   ```bash
+   cd control-panel-pnet
+   git pull origin main
+   ```
+   *(Jika terjadi konflik akibat perubahan lokal dan ingin menyamakan 100% dengan versi GitHub, jalankan: `git fetch origin && git reset --hard origin/main`)*
+
+2. **Terapkan update ke server PNETLab**:
+   - **Jika langsung di server PNETLab (Ubuntu/Debian)**:
+     ```bash
+     sudo bash install.sh
+     ```
+   - **Jika dari PC/laptop Windows atau Linux lain (remote)**:
+     ```bash
+     python deploy_controller.py
+     ```
+
+---
+
 ## 🌐 Mengakses Antarmuka Web
 
 Buka browser dan arahkan ke alamat server PNETLab Anda:
