@@ -927,6 +927,11 @@ def api_clone_lab_for_student():
         root.attrib["joinable_emails"] = str(pod_id)
         root.attrib["editable"] = "2"
         root.attrib["editable_emails"] = str(pod_id)
+        for node in root.findall(".//node"):
+            if "firstmac" in node.attrib:
+                node.attrib["firstmac"] = ""
+            if "uuid" in node.attrib:
+                node.attrib["uuid"] = str(uuid.uuid4())
 
         tree.write(dest_file, encoding="UTF-8", xml_declaration=True)
         os.chmod(dest_file, 0o644)
@@ -996,6 +1001,11 @@ def api_clone_batch_for_class():
             root.attrib["joinable_emails"] = str(p_id)
             root.attrib["editable"] = "2"
             root.attrib["editable_emails"] = str(p_id)
+            for node in root.findall(".//node"):
+                if "firstmac" in node.attrib:
+                    node.attrib["firstmac"] = ""
+                if "uuid" in node.attrib:
+                    node.attrib["uuid"] = str(uuid.uuid4())
 
             tree.write(dest_file, encoding="UTF-8", xml_declaration=True)
             os.chmod(dest_file, 0o644)
