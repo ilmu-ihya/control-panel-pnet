@@ -2168,6 +2168,9 @@ HTML_DASHBOARD = """
                     <button class="nav-link" id="labsessions-tab" onclick="switchTab('labsessions')">
                         <span>🛑</span><span>[05] Sesi Lab Aktif</span>
                     </button>
+                    <button class="nav-link" id="quirkdoctor-tab" onclick="switchTab('quirkdoctor')">
+                        <span>🩺</span><span>[06] Quirk Doctor</span>
+                    </button>
                 </div>
             </div>
 
@@ -2342,39 +2345,7 @@ HTML_DASHBOARD = """
                 </div>
             </div>
 
-            <!-- PNETLAB HEALTH & QUIRK DOCTOR -->
-            <div class="devops-card mt-4">
-                <div class="devops-card-header">
-                    <div>
-                        <span class="mono fw-bold text-light">DIAGNOSTIK &amp; PERBAIKAN OTOMATIS (PNETLAB QUIRK DOCTOR)</span>
-                        <div class="small text-muted">Deteksi otomatis bug umum PNETLab (MAC kembar, template IOL INVALID, dan double workspace) serta perbaikan 1-klik.</div>
-                    </div>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <span class="badge bg-secondary mono" id="health-cpulimit-badge">cpulimit: -</span>
-                        <button class="btn btn-dark-outline btn-sm mono" id="btn-toggle-cpulimit" onclick="runSystemFix('toggle_cpulimit')" title="Matikan/nyalakan pembatas CPU (cpulimit) saat praktikum/booting">⚙ Toggle cpulimit</button>
-                        <span class="status-pill mono" id="health-summary-badge">MEMINDAI...</span>
-                        <button class="btn btn-amber btn-sm mono" id="btn-fix-all-health" onclick="runSystemFix('fix_all')" style="display:none;">⚡ PERBAIKI SEMUA</button>
-                        <button class="btn btn-dark-outline btn-sm mono" onclick="loadSystemHealth()">⟳</button>
-                    </div>
-                </div>
-                <div class="p-0">
-                    <div class="table-responsive">
-                        <table class="table devops-table">
-                            <thead>
-                                <tr>
-                                    <th>PEMERIKSAAN</th>
-                                    <th>DETAIL TEMUAN</th>
-                                    <th>STATUS</th>
-                                    <th class="text-center">AKSI</th>
-                                </tr>
-                            </thead>
-                            <tbody id="system-health-body">
-                                <tr><td colspan="4" class="text-center py-3 text-muted mono">Memindai kesehatan sistem PNETLab...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+
 
         </div>
 
@@ -2766,6 +2737,42 @@ HTML_DASHBOARD = """
             </div>
         </div>
 
+        <!-- ================= TAB 6: PNETLAB QUIRK DOCTOR ================= -->
+        <div class="tab-pane" id="quirkdoctor" style="display: none;">
+            <div class="devops-card">
+                <div class="devops-card-header">
+                    <div>
+                        <span class="mono fw-bold text-light fs-6">DIAGNOSTIK &amp; PERBAIKAN OTOMATIS (PNETLAB QUIRK DOCTOR)</span>
+                        <div class="small text-muted">Deteksi otomatis bug umum PNETLab (MAC kembar, template IOL INVALID, dan double workspace) serta perbaikan 1-klik.</div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="badge bg-secondary mono" id="health-cpulimit-badge">cpulimit: -</span>
+                        <button class="btn btn-dark-outline btn-sm mono" id="btn-toggle-cpulimit" onclick="runSystemFix('toggle_cpulimit')" title="Matikan/nyalakan pembatas CPU (cpulimit) saat praktikum/booting">⚙ Toggle cpulimit</button>
+                        <span class="status-pill mono" id="health-summary-badge">MEMINDAI...</span>
+                        <button class="btn btn-amber btn-sm mono" id="btn-fix-all-health" onclick="runSystemFix('fix_all')" style="display:none;">⚡ PERBAIKI SEMUA</button>
+                        <button class="btn btn-dark-outline btn-sm mono" onclick="loadSystemHealth()">⟳</button>
+                    </div>
+                </div>
+                <div class="p-0">
+                    <div class="table-responsive">
+                        <table class="table devops-table">
+                            <thead>
+                                <tr>
+                                    <th>PEMERIKSAAN</th>
+                                    <th>DETAIL TEMUAN</th>
+                                    <th>STATUS</th>
+                                    <th class="text-center">AKSI</th>
+                                </tr>
+                            </thead>
+                            <tbody id="system-health-body">
+                                <tr><td colspan="4" class="text-center py-3 text-muted mono">Memindai kesehatan sistem PNETLab...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         </div>
         </main>
     </div>
@@ -2807,7 +2814,7 @@ HTML_DASHBOARD = """
 
         // Tab Switching
         function switchTab(tabId) {
-            const tabs = ['overview', 'bulkuser', 'labperms', 'users', 'labsessions'];
+            const tabs = ['overview', 'bulkuser', 'labperms', 'users', 'labsessions', 'quirkdoctor'];
             tabs.forEach(t => {
                 const el = document.getElementById(t);
                 const btn = document.getElementById(t + '-tab');
@@ -2836,6 +2843,8 @@ HTML_DASHBOARD = """
                 loadUsersList();
             } else if (tabId === 'labsessions') {
                 loadLabSessions();
+            } else if (tabId === 'quirkdoctor') {
+                loadSystemHealth();
             }
 
             if (window.innerWidth < 992) {
